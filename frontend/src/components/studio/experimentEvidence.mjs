@@ -62,3 +62,11 @@ export function generationProvenance(job, jobs, datasets) {
   const cluster = typeof target === 'number' && Array.isArray(result?.clusters) ? result.clusters.find(c => c?.id === target) : null
   return { datasetId, discoveryId, dataset, discovery, target, cluster, train: result?.train_windows, holdout: result?.holdout_windows }
 }
+
+export function reviewSelection(query, jobs, fallback) {
+  if (query === undefined) return { pinned: false, job: fallback || null }
+  // Explicit links never fall back to another report or export target.
+  if (typeof query !== 'string' || !query || query.length > 180) return { pinned: true, job: null }
+  const job = Array.isArray(jobs) ? jobs.find(row => row?.kind === 'generate' && row.id === query) : null
+  return { pinned: true, job: job || null }
+}

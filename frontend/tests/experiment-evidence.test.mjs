@@ -36,3 +36,15 @@ test('generation provenance ignores newer source or matching IDs belonging to an
   assert.equal(missing.holdout, undefined)
   assert.equal(missing.target, 0)
 })
+
+import { reviewSelection } from '../src/components/studio/experimentEvidence.mjs'
+test('an explicit review link can resolve only its exact generation; a stale or malformed link never substitutes the current job', () => {
+  const current = { kind: 'generate', id: 'current' }
+  const historical = { kind: 'generate', id: 'historical' }
+  const jobs = [current, historical, { kind: 'discover', id: 'not-generation' }]
+  assert.equal(reviewSelection(undefined, jobs, current).job, current)
+  assert.equal(reviewSelection('historical', jobs, current).job, historical)
+  for (const key of ['missing', 'not-generation', null, ['historical', 'current']]) {
+    assert.deepEqual(reviewSelection(key, jobs, current), { pinned: true, job: null })
+  }
+})
