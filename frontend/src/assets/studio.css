@@ -3563,3 +3563,15 @@ body {
     font-size: 13px;
   }
 }
+
+/* Closed off-canvas navigation must not appear in the keyboard tab order. */
+@media (max-width: 760px) {
+  .s-sidebar:not(.open) { visibility: hidden; }
+}
+.s-menu-toggle:focus-visible, .s-sidebar a:focus-visible, .s-skip:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .s-sidebar { transition: none; }
+}
