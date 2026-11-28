@@ -3575,3 +3575,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .s-sidebar { transition: none; }
 }
+@media (max-width: 760px) {
+  .s-assistant-page .s-page-heading { flex-direction: column; align-items: flex-start; gap: 9px; }
+  .s-assistant-page .s-page-heading > .s-engine-label { display: inline-flex; }
+}

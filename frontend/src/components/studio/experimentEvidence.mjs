@@ -52,11 +52,12 @@ export function relativeGain(utility) {
 export function generationProvenance(job, jobs, datasets) {
   const config = record(job?.config)
   if (!config) return null
-  const datasetId = typeof config.dataset_id === 'string' ? config.dataset_id : null
+  const explicitDatasetId = typeof config.dataset_id === 'string' ? config.dataset_id : null
   const discoveryId = typeof config.discovery_id === 'string' ? config.discovery_id : null
-  const dataset = Array.isArray(datasets) ? datasets.find(x => x?.id === datasetId) : null
   const discovery = Array.isArray(jobs) ? jobs.find(x => x?.id === discoveryId && x.kind === 'discover' &&
-    x.status === 'completed' && x.config?.dataset_id === datasetId) : null
+    x.status === 'completed' && typeof x.config?.dataset_id === 'string' && (!explicitDatasetId || x.config.dataset_id === explicitDatasetId)) : null
+  const datasetId = explicitDatasetId || discovery?.config.dataset_id || null
+  const dataset = Array.isArray(datasets) ? datasets.find(x => x?.id === datasetId) : null
   const result = record(discovery?.result)
   const target = config.target === null ? 'all' : isCount(config.target) ? config.target : null
   const cluster = typeof target === 'number' && Array.isArray(result?.clusters) ? result.clusters.find(c => c?.id === target) : null
@@ -69,4 +70,17 @@ export function reviewSelection(query, jobs, fallback) {
   if (typeof query !== 'string' || !query || query.length > 180) return { pinned: true, job: null }
   const job = Array.isArray(jobs) ? jobs.find(row => row?.kind === 'generate' && row.id === query) : null
   return { pinned: true, job: job || null }
+}
+
+export function chartEvidenceTable(option) {
+  const series = Array.isArray(option?.series) ? option.series.filter(s => typeof s?.name === 'string' && Array.isArray(s.data)) : []
+  const labels = option?.xAxis?.data
+  if (!series.length || !Array.isArray(labels) || !labels.length) return null
+  return {
+    headers: series.map(s => s.name),
+    rows: labels.map((label, index) => ({
+      label: ['string', 'number'].includes(typeof label) ? String(label) : String(index + 1),
+      values: series.map(s => Number.isFinite(s.data[index]) ? String(s.data[index]) : unavailable),
+    })),
+  }
 }

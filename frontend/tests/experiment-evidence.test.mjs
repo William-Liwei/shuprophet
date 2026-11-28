@@ -48,3 +48,14 @@ test('an explicit review link can resolve only its exact generation; a stale or 
     assert.deepEqual(reviewSelection(key, jobs, current), { pinned: true, job: null })
   }
 })
+
+import { chartEvidenceTable } from '../src/components/studio/experimentEvidence.mjs'
+test('accessible table carries all plotted values and does not replace gaps with zero', () => {
+  const table = chartEvidenceTable({ xAxis: { data: ['0.25', '1.25', '2.25'] }, series: [
+    { name: '源数据留出集', data: [0, null, .12] }, { name: '合成数据', data: [2, 4] },
+  ] })
+  assert.deepEqual(table.headers, ['源数据留出集', '合成数据'])
+  assert.deepEqual(table.rows, [
+    { label: '0.25', values: ['0', '2'] }, { label: '1.25', values: ['未提供', '4'] }, { label: '2.25', values: ['0.12', '未提供'] },
+  ])
+})
