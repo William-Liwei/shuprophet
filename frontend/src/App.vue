@@ -15,7 +15,7 @@
       <main id="main-content" class="s-main" tabindex="-1"><div v-if="studio.error" class="s-error" role="alert"><span>{{ studio.error }}</span><button v-if="studio.authRequired" class="s-button small" @click="settings = true">连接设置</button><button v-else class="s-button small" @click="studio.refresh">重试连接</button><button class="s-icon-btn" aria-label="关闭错误提示" @click="studio.error = ''">×</button></div><RouterView /></main>
       <footer class="s-footer"><span>SHUPROPHET / TIME SERIES DATA INTELLIGENCE</span><span>Understand. Create. Validate.</span></footer>
     </div>
-    <el-dialog v-model="settings" title="工作区连接" width="min(440px, 92vw)"><p class="s-muted">需要访问令牌的工作区，请在此输入。令牌仅保存在当前浏览器会话中。</p><label class="s-field">工作区访问令牌<input v-model="accessToken" type="password" autocomplete="off" placeholder="输入访问令牌" @keyup.enter="connect" /></label><template #footer><button class="s-button primary" @click="connect">保存并连接</button></template></el-dialog>
+    <el-dialog v-model="settings" title="工作区连接" width="min(440px, 92vw)"><p class="s-muted">需要访问令牌的工作区，请在此输入。令牌仅保存在当前浏览器会话中。清空并保存可解除当前令牌，旧工作区内容会从这里清除。</p><label class="s-field">工作区访问令牌<input v-model="accessToken" type="password" autocomplete="off" placeholder="输入访问令牌" @keyup.enter="connect" /></label><template #footer><button class="s-button primary" @click="connect">保存并连接</button></template></el-dialog>
   </div>
 </template>
 <script setup>
@@ -23,11 +23,12 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { House, Coin, Aim, MagicStick, CircleCheck, ChatDotRound, Cpu, Reading, TrendCharts, Link, Lock, Setting, Menu, Refresh } from '@element-plus/icons-vue'
 import { useStudioStore } from './stores/studio'
+import { browserStore } from './utils/studioRecords.mjs'
 const route = useRoute(), studio = useStudioStore()
-const menuOpen = ref(false), settings = ref(false), accessToken = ref(sessionStorage.getItem('studio-access-token') || '')
+const menuOpen = ref(false), settings = ref(false), accessToken = ref(browserStore('sessionStorage', 'studio-access-token'))
 const primary = [{ path: '/', name: '工作台', en: 'Overview', icon: House }, { path: '/datasets', name: '数据集', en: 'Datasets', icon: Coin }, { path: '/discover', name: '结构发现', en: 'Discover', icon: Aim }, { path: '/generate', name: '数据生成', en: 'Generate', icon: MagicStick }, { path: '/evaluate', name: '质量评估', en: 'Evaluate', icon: CircleCheck }]
 primary.push({ path: '/assistant', name: '交互助手', en: 'Assistant', icon: ChatDotRound })
-async function connect() { sessionStorage.setItem('studio-access-token', accessToken.value.trim()); settings.value = false; await studio.refresh() }
+async function connect() { settings.value = false; await studio.setAccessToken(accessToken.value) }
 onMounted(() => { studio.refresh(); studio.startPolling() })
 onUnmounted(studio.stopPolling)
 </script>

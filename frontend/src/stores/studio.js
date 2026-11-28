@@ -3,10 +3,10 @@ import { computed, ref } from 'vue'
 import axios from 'axios'
 import { browserStore, datasetRecords, jobRecord, mergeJobs } from '../utils/studioRecords.mjs'
 
+let workspaceToken = browserStore('sessionStorage', 'studio-access-token')
 const api = axios.create({ baseURL: '/api/studio', timeout: 30000 })
 api.interceptors.request.use(config => {
-  const token = browserStore('sessionStorage', 'studio-access-token')
-  if (token) config.headers['X-Studio-Token'] = token
+  if (workspaceToken) config.headers['X-Studio-Token'] = workspaceToken
   return config
 })
 
@@ -21,9 +21,23 @@ export const useStudioStore = defineStore('studio', () => {
   const generations = computed(() => jobs.value.filter(j => j.kind === 'generate' && j.config.dataset_id === selectedId.value))
   const generation = computed(() => generations.value.find(j => j.id === generationId.value) || generations.value.find(j => j.status === 'completed'))
   const pending = computed(() => jobs.value.filter(j => ['queued', 'running'].includes(j.status)))
+  const workspaceEpoch = ref(0)
   let timer = null, polling = false, refreshSeq = 0
+  function clearWorkspace() {
+    workspaceEpoch.value++; refreshSeq++
+    datasets.value = []; demos.value = []; jobs.value = []; capabilities.value = null
+    select(''); connected.value = false; loading.value = false
+    browserStore('sessionStorage', 'studio-llm-conversation-v1', null)
+  }
+  function setAccessToken(value) {
+    const next = String(value ?? '').trim()
+    if (workspaceToken !== next) { workspaceToken = next; clearWorkspace() }
+    browserStore('sessionStorage', 'studio-access-token', next || null)
+    return refresh()
+  }
   function fail(err) {
     authRequired.value = err.response?.status === 401
+    if (authRequired.value) clearWorkspace()
     error.value = err.response?.data?.error || '无法连接鼠先知引擎。请启动本地服务后重试。'
   }
   function select(id) {
@@ -50,17 +64,26 @@ export const useStudioStore = defineStore('studio', () => {
   }
   async function action(path, payload, options = {}) {
     error.value = ''
-    try { return (await api.post(path, payload, options)).data } catch (err) { fail(err); throw err }
+    const epoch = workspaceEpoch.value
+    try {
+      const { data } = await api.post(path, payload, options)
+      if (epoch !== workspaceEpoch.value) throw new Error('Workspace changed')
+      return data
+    } catch (err) { if (epoch === workspaceEpoch.value && !axios.isCancel(err)) fail(err); throw err }
   }
   async function addDemo(id) {
+    const epoch = workspaceEpoch.value
     const result = await action('/datasets/demo', { demo: id })
-    await refresh(); select(result.id)
+    await refresh()
+    if (epoch === workspaceEpoch.value && datasets.value.some(row => row.id === result?.id)) select(result.id)
     return result
   }
   async function upload(file) {
+    const epoch = workspaceEpoch.value
     const form = new FormData(); form.append('file', file)
     const result = await action('/datasets/upload', form)
-    await refresh(); select(result.id)
+    await refresh()
+    if (epoch === workspaceEpoch.value && datasets.value.some(row => row.id === result?.id)) select(result.id)
     return result
   }
   async function submit(kind, config) {
@@ -109,5 +132,5 @@ export const useStudioStore = defineStore('studio', () => {
   }
   return { datasets, demos, jobs, selectedId, discoveryId, generationId, selected, discoveries, discovery,
     generations, generation, capabilities, error, loading, connected, authRequired, pending,
-    refresh, select, addDemo, upload, submit, ask, startPolling, stopPolling, download, openJob }
+    workspaceEpoch, setAccessToken, refresh, select, addDemo, upload, submit, ask, startPolling, stopPolling, download, openJob }
 })
