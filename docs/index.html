@@ -1,77 +1,221 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0a1221">
-<meta name="description" content="鼠先知 ShuProphet：从时间序列发现结构，生成候选样本，用独立留出验证，并交付可复核的实验。">
-<meta property="og:type" content="website"><meta property="og:title" content="鼠先知 ShuProphet | 把数据缺口变成可验证的实验">
-<meta property="og:description" content="面向能源、工业与时序研究的实验工作台。">
-<meta property="og:image" content="https://william-liwei.github.io/shuprophet/shuprophet-logo.png">
-<title>鼠先知 ShuProphet | 把数据缺口变成可验证的实验</title>
-<link rel="icon" type="image/png" href="./shuprophet-logo.png">
-<link rel="stylesheet" href="./shuprophet.css">
-<script src="./shuprophet-demo.js" defer></script><script src="./shuprophet.js" defer></script>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090d1c">
+  <meta name="description" content="鼠先知 ShuProphet：从时间序列发现结构，生成候选样本，用独立留出验证，并交付可复核的实验。">
+  <meta property="og:type" content="website"><meta property="og:title" content="鼠先知 ShuProphet | 看见时序的盲区">
+  <meta property="og:description" content="面向能源、工业与时序研究的实验工作台。">
+  <meta property="og:image" content="https://william-liwei.github.io/shuprophet/shuprophet-logo.png">
+  <title>鼠先知 ShuProphet | 看见时序的盲区</title>
+  <link rel="icon" type="image/png" href="./shuprophet-logo.png">
+  <link rel="stylesheet" href="./shuprophet.css?v=78aeb143">
+  <script src="./shuprophet-language.js?v=78aeb143" defer></script><script src="./shuprophet-demo.js?v=78aeb143" defer></script><script src="./shuprophet.js?v=78aeb143" defer></script><script src="./shuprophet-csv.js?v=78aeb143" defer></script><script src="./shuprophet-print.js?v=78aeb143" defer></script>
 </head>
 <body>
-<a class="skip" href="#main">跳到主要内容</a>
-<header class="top"><div class="wrap nav">
-  <a class="brand" href="#top" aria-label="鼠先知 ShuProphet，回到顶部"><img src="./shuprophet-logo.png" width="1328" height="542" alt=""/></a>
-  <nav aria-label="项目导航"><a href="#product">产品</a><a href="#evidence">科研</a><a href="#start">开始</a></nav>
-  <a class="nav-code" href="https://github.com/William-Liwei/shuprophet">GitHub</a>
-</div></header>
-<main id="main">
-<section class="wrap hero" id="top">
-  <div class="hero-copy">
-    <p class="eyebrow"><b></b> SHUPROPHET / TIME SERIES DATA STUDIO</p>
-    <h1>把数据缺口<br>变成<span>可验证的实验。</span></h1>
-    <p class="lede">当最重要的工况恰恰最少见，光有更多数据还不够。鼠先知让你找到缺口、生成候选样本，再用留出数据决定值不值得用。</p>
-    <div class="actions"><a class="btn prime" href="#workflow">探索样例</a><a class="btn" href="#start">本地运行</a></div>
-    <p class="micro">从能源负荷与设备工况出发，为时序研究和工程团队设计。</p>
+<a class="skip" href="#main"><span data-copy="skip">跳到主要内容</span></a>
+<header class="top">
+  <div class="wrap nav">
+    <a class="brand" href="#top" aria-label="鼠先知 ShuProphet，回到顶部" data-copy-aria="brand-home"><img src="./shuprophet-logo.png" width="1328" height="542" alt=""></a>
+    <nav aria-label="项目导航" data-copy-aria="main-nav"><a href="#product"><span data-copy="nav-product">产品</span></a><a href="#workflow"><span data-copy="nav-demo">演示</span></a><a href="#evidence"><span data-copy="nav-research">科研</span></a></nav>
+    <div class="nav-actions">
+      <button type="button" id="site-language" hidden aria-label="Switch to English" lang="en">EN</button>
+      <a class="nav-code" href="https://github.com/William-Liwei/shuprophet">GitHub <svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg></a>
+    </div>
   </div>
-  <div class="console" id="workflow">
-    <div class="console-top"><div><span class="live"></span> 样例台 <small> / SIGNAL LAB</small></div><label class="pick"><span>数据</span><select id="dataset" aria-label="选择样例数据"><option value="energy">能源负荷</option><option value="equipment">设备振动</option></select></label></div>
-    <div class="chart-title"><span id="chart-heading">留出对照</span><span id="chart-unit">kW</span></div>
-    <figure>
-      <svg id="wave" viewBox="0 0 600 238" role="img" aria-labelledby="chart-name chart-desc"><title id="chart-name">合成能源样例的时间序列曲线</title><desc id="chart-desc">独立留出窗口和生成窗口的形状对照。</desc>
-        <defs><pattern id="grid" width="44" height="33" patternUnits="userSpaceOnUse"><path d="M44 0H0V33" fill="none" stroke="#24344b"/></pattern><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#5af0ec" stop-opacity=".24"/><stop offset="1" stop-color="#5af0ec" stop-opacity="0"/></linearGradient></defs>
-        <rect x="36" y="12" width="540" height="198" fill="url(#grid)"/>
-        <g id="ticks" fill="#9fadc1" font-size="11"></g>
-        <path id="area" fill="url(#fill)"/><path id="series-a" class="a"/><path id="series-b" class="b"/>
-        <path d="M36 210h540" stroke="#52617a"/><text x="36" y="230" fill="#9fadc1" font-size="11">01</text><text x="576" y="230" text-anchor="end" fill="#9fadc1" font-size="11">48</text>
-      </svg>
-      <figcaption><span><i></i><span id="legend-a">留出窗口</span></span><span id="legend-extra"><i></i><span id="legend-b">生成窗口</span></span><span class="chart-step">48 步样例</span></figcaption>
-    </figure>
-    <div class="switch" role="group" aria-label="样例实验阶段"><button type="button" data-phase="discover" aria-pressed="false">结构发现</button><button type="button" data-phase="generate" aria-pressed="false">候选生成</button><button type="button" data-phase="evaluate" aria-pressed="true">留出对照</button></div>
-    <p class="metric" id="metric" aria-live="polite">28 个训练窗口 · 7 个留出窗口 · 64 个生成候选</p>
-    <p class="provenance">内置合成数据 · 基础版实际输出的预计算样例，不是在线跑模或商业效果。</p>
-    <noscript><p class="provenance">开启 JavaScript 可切换样例曲线。产品与科研介绍不受影响。</p></noscript>
-  </div>
-</section>
-<section class="strip"><div class="wrap"><span>从数据到决策</span><div><b>结构发现</b><b>定向生成</b><b>留出对照</b><b>交付复核</b></div></div></section>
-<section class="wrap section" id="product">
-  <p class="eyebrow">THE WORKFLOW</p><h2>先找到问题，<br>再决定要不要补数据。</h2>
-  <div class="rows">
-    <article><span>01 / DISCOVER</span><h3>什么工况最缺？</h3><p>把连续信号切成可比较的窗口，查看模式占比和代表曲线。分组帮助你挑出值得检查的片段，不替代工况标签。</p></article>
-    <article><span>02 / GENERATE</span><h3>该补哪一种？</h3><p>从整体分布或指定模式生成候选窗口。来源实验、参数和随机种子都留下记录，方便复做对照。</p></article>
-    <article><span>03 / VALIDATE</span><h3>补了以后怎么看？</h3><p>不把留出数据用于生成。对比分布和模式覆盖，再决定要不要做独立的下游测试。曲线像，不代表预测一定更准。</p></article>
-    <article><span>04 / HAND OFF</span><h3>换个人，还能复核吗？</h3><p>一次导出合成 CSV、HTML／JSON 报告和校验清单。拿到 ZIP 的人能检查文件指纹，也能追溯生成配置。</p></article>
-  </div>
-</section>
-<section class="section evidence" id="evidence"><div class="wrap">
-  <p class="eyebrow">RESEARCH FOUNDATION</p><h2>两项研究，<br>一个能动手验证的工作台。</h2>
-  <div class="papers">
-    <article><p class="eyebrow">KDD 2026 / STRUCTURE</p><h3>APCL</h3><p>在簇数未知时，如何从时间序列中学习能区分工况的表征？</p><div><a href="https://dl.acm.org/doi/10.1145/3770855.3817773">读论文</a><a href="https://github.com/William-Liwei/APCL">研究代码</a></div></article>
-    <article><p class="eyebrow">NeurIPS 2026 / SYNTHESIS</p><h3>SDFlow</h3><p>如何用相似性驱动的流匹配，不依赖逐步自回归地生成时间序列？</p><div><a href="https://arxiv.org/abs/2605.05736">读论文</a><a href="https://github.com/William-Liwei/SDFlow">研究代码</a></div></article>
-  </div>
-  <p class="boundary"><strong>研究方向与当前产品分开说。</strong> 当前公开可跑的是鼠先知引擎-基础版，采用重采样与扰动，不包含 APCL、SDFlow 或私有引擎。下一步是在明确的任务上做真实数据、重采样和合成增强的对照。</p>
-</div></section>
-<section class="wrap section start" id="start">
-  <div><p class="eyebrow">START HERE</p><h2>带一段时间序列来。<br>带一个可复核的实验走。</h2><p>需要 Python 3.11 与 Node.js 22。可用内置能源或设备数据，也可在本机导入自己的 CSV。</p><div class="actions"><a class="btn prime" href="https://github.com/William-Liwei/shuprophet">查看项目仓库</a><a class="btn" href="https://github.com/William-Liwei/shuprophet/blob/main/docs/API.md">阅读实验文档</a></div></div>
-  <div class="terminal"><div>LOCAL QUICKSTART <button type="button" id="copy" hidden>复制命令</button></div><pre id="commands">git clone https://github.com/William-Liwei/shuprophet.git
+</header>
+<main id="main" tabindex="-1">
+  <section class="hero" id="top" aria-labelledby="hero-title">
+    <div class="hero-visual" aria-hidden="true">
+      <img src="./shuprophet-signal.svg?v=78aeb143" width="1000" height="720" alt="" fetchpriority="high">
+      <div class="hero-veil"></div>
+    </div>
+    <div class="wrap hero-inner">
+      <div class="hero-copy">
+        <p class="eyebrow"><span data-copy="hero-label" class="hero-label">时序数据实验工作台</span><span class="hero-divider"> / </span><span class="hero-en" lang="en">TIME SERIES DATA STUDIO</span></p>
+        <h1 id="hero-title"><span><span data-copy="hero-first">看见时序的盲区</span><span class="hero-dot" data-copy="hero-stop">。</span></span><span><span data-copy="hero-second">验证补数的价值</span><span class="hero-dot" data-copy="hero-stop">。</span></span></h1>
+        <p class="lede"><span data-copy="hero-lede">关键工况常常难得一见。鼠先知助你发现数据缺口、生成候选样本，再用留出数据判断这些样本是否值得使用。</span></p>
+        <div class="actions">
+          <a class="btn prime" href="#workflow"><span data-copy="hero-try">探索交互样例</span> <svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3v9m-4-4 4 4 4-4"/></svg></a>
+          <a class="btn hero-link" href="#start"><span data-copy="hero-local">在本地运行</span> <svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg></a>
+        </div>
+      </div>
+      <div class="hero-caption"><span><i></i> SHUPROPHET / SIGNAL FIELD</span><span><span data-copy="visual-note">时序信号概念图，非实验结果</span></span></div>
+    </div>
+  </section>
+
+  <section class="wrap section story" id="product" aria-labelledby="product-title">
+    <div class="section-intro">
+      <div><p class="eyebrow"><span class="section-index">01</span> <span data-copy="product-kicker">产品工作流</span></p><h2 id="product-title"><span data-copy="product-first">从数据缺口，</span><br><span data-copy="product-second">到一份可复核的实验。</span></h2></div>
+      <p><span data-copy="product-description">先找出可能缺失的模式，再决定怎么补。每次发现、生成和评估都保留来源与配置，让团队能在同一套证据上做决定。</span></p>
+    </div>
+    <ol class="stages">
+      <li><span class="step"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 17h18M3 11l4 2 4-6 5 6 5-4M3 21V3"/></svg>01</span><h3><span data-copy="discover-title">发现结构</span></h3><p><span data-copy="discover-description">按窗口观察代表曲线和模式占比，找出值得复查的低覆盖工况。</span></p></li>
+      <li><span class="step"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 12h6m0 0 4-7h8M9 12l4 7h8m-4-18 4 4-4 4m0 6 4 4-4 4"/></svg>02</span><h3><span data-copy="generate-title">生成候选</span></h3><p><span data-copy="generate-description">可从整体分布或指定模式生成独立样本，保留配置和随机种子。</span></p></li>
+      <li><span class="step"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 20h18M5 16v-5m5 5V6m5 10v-8m5 8V4"/></svg>03</span><h3><span data-copy="evaluate-title">留出对照</span></h3><p><span data-copy="evaluate-description">在不参与生成的留出数据上查看分布差异和模式覆盖，再决定是否继续下游测试。</span></p></li>
+      <li><span class="step"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-5"/></svg>04</span><h3><span data-copy="handoff-title">交付复核</span></h3><p><span data-copy="handoff-description">将合成 CSV、HTML／JSON 报告和校验清单打包，便于他人独立复查。</span></p></li>
+    </ol>
+  </section>
+
+  <section class="lab section" id="workflow" aria-labelledby="lab-title">
+    <div class="wrap lab-wrap">
+      <div class="lab-intro">
+        <p class="eyebrow"><span class="section-index">02</span> <span data-copy="lab-kicker">交互样例</span></p><h2 id="lab-title"><span data-copy="lab-first">拿一段信号，</span><br><span data-copy="lab-second">走完一轮。</span></h2>
+        <p><span data-copy="lab-description">切换能源或设备样例的两种信号，比较结构发现、生成和留出窗口。同一变量在各阶段使用相同的纵轴。</span></p>
+        <div class="switch" role="group" aria-label="样例实验阶段" data-copy-aria="phase-group">
+          <button type="button" data-phase="discover" aria-pressed="false"><span class="phase-number" aria-hidden="true">01</span><span data-copy="phase-discover">结构发现</span><span class="phase-arrow" aria-hidden="true"><svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></button>
+          <button type="button" data-phase="generate" aria-pressed="false"><span class="phase-number" aria-hidden="true">02</span><span data-copy="phase-generate">候选生成</span><span class="phase-arrow" aria-hidden="true"><svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></button>
+          <button type="button" data-phase="evaluate" aria-pressed="true"><span class="phase-number" aria-hidden="true">03</span><span data-copy="evaluate-title">留出对照</span><span class="phase-arrow" aria-hidden="true"><svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></button>
+        </div>
+      </div>
+      <div class="console">
+        <div class="console-top">
+          <div class="chart-context"><span class="live" aria-hidden="true"></span><span id="chart-heading"><span data-copy="evaluate-title">留出对照</span></span><span class="plot-signal" id="chart-variable">负载</span><span class="unit" id="chart-unit">kW</span></div>
+          <div class="lab-controls">
+            <label class="pick"><span><span data-copy="input-dataset">数据集</span></span><select id="dataset" aria-label="选择样例数据" data-copy-aria="dataset-name"><option value="energy">能源负荷</option><option value="equipment">设备传感器</option></select></label>
+            <label class="pick variable-pick" hidden><span><span data-copy="input-variable">变量</span></span><select id="variable" aria-label="选择样例变量" data-copy-aria="variable-name"><option value="0">负载 · kW</option><option value="1">气温 · °C</option></select></label>
+          </div>
+        </div>
+        <figure>
+          <svg id="wave" viewBox="0 0 600 238" role="img" aria-labelledby="chart-name chart-desc">
+            <title id="chart-name">合成能源样例的时间序列曲线</title><desc id="chart-desc">独立留出窗口和生成窗口的形状对照。</desc>
+            <defs>
+              <pattern id="grid" width="54" height="198" x="36" y="12" patternUnits="userSpaceOnUse"><path d="M0 0V198" fill="none" stroke="#283452"/></pattern>
+              <linearGradient id="fill" x2="0" y2="1"><stop stop-color="#a9a1ff" stop-opacity=".29"/><stop offset="1" stop-color="#a9a1ff" stop-opacity="0"/></linearGradient>
+            </defs>
+            <rect x="36" y="12" width="540" height="198" fill="url(#grid)"/>
+            <g id="ticks" fill="#a2b1d1" font-size="12"></g>
+            <path id="area" fill="url(#fill)"/><path id="series-a" class="a"/><path id="series-b" class="b"/>
+            <path d="M36 210h540" stroke="#586b96"/><text x="36" y="230" fill="#a2b1d1" font-size="12">01</text><text x="576" y="230" text-anchor="end" fill="#a2b1d1" font-size="12">48</text>
+          </svg>
+          <figcaption><span><i></i><span id="legend-a">留出窗口</span></span><span id="legend-extra"><i></i><span id="legend-b">生成窗口</span></span><span class="chart-step" id="point-count">48 步样例</span></figcaption>
+        </figure>
+        <p class="chart-scope" id="chart-scope">图中只展示一个变量的窗口曲线。</p>
+        <div class="metric-block">
+          <p class="metric" id="metric" aria-live="polite">28 个训练窗口 · 7 个留出窗口 · 64 个生成候选</p>
+          <p class="metric-scope" id="metric-scope"></p>
+        </div>
+        <a class="provenance" href="#boundary"><span data-copy="provenance">内置合成数据 · 基础版预计算输出</span></a>
+        <details class="lab-share" id="lab-share" hidden>
+          <summary><span data-copy="share-summary">分享或返回这个样例视图</span></summary>
+          <p class="share-context" id="share-context"></p>
+          <label class="share-label" for="share-url" id="share-label">当前样例链接</label>
+          <div class="share-controls">
+            <input id="share-url" type="text" readonly spellcheck="false" autocomplete="off">
+            <button type="button" class="csv-link" id="copy-sample-link">复制样例链接</button>
+          </div>
+          <p class="share-help" id="share-help"></p>
+          <p class="share-status" id="share-status" role="status"></p>
+        </details>
+        <details class="proof" id="proof" hidden>
+          <summary><span data-copy="proof-summary">查看逐点数据与实验配方</span></summary>
+          <div class="proof-body">
+            <div class="proof-tools">
+              <p id="series-scope"></p>
+              <div class="proof-actions">
+                <a class="csv-link" id="series-download" download><span data-copy="point-download">下载当前曲线 CSV</span> <svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2v8M5 7l3 3 3-3m-8 5v2h10v-2"/></svg></a>
+                <button class="csv-link print-sample" id="print-sample" type="button" hidden aria-describedby="print-sample-note"><span data-copy="print-export">下载样例打印版</span></button>
+              </div>
+            </div>
+            <p class="proof-hint" id="value-instructions"><span data-copy="value-hint">聚焦表格区域后，上下方向键可滚动查看。CSV 只含当前图中的采样点。</span></p>
+            <p class="proof-hint" id="print-sample-note"><span data-copy="print-explainer">打印版是可离线打开的 HTML 样例证据。打开后可用浏览器打印或保存为 PDF。</span></p>
+            <div class="value-scroll" role="region" aria-label="逐点数值，可滚动" data-copy-aria="evidence-table" aria-describedby="value-instructions" tabindex="0">
+              <table class="value-table">
+                <caption id="value-caption"></caption>
+                <thead><tr id="value-head"></tr></thead>
+                <tbody id="value-rows"></tbody>
+              </table>
+            </div>
+            <section class="recipe" aria-labelledby="recipe-title">
+              <h3 id="recipe-title"><span data-copy="recipe">实验配方</span></h3>
+              <dl class="recipe-grid">
+                <div><dt><span data-copy="recipe-source">来源信号</span></dt><dd id="recipe-source"></dd></div>
+                <div><dt><span data-copy="recipe-split">训练 / 留出</span></dt><dd id="recipe-split"></dd></div>
+                <div><dt><span data-copy="recipe-window">窗口 / 步长</span></dt><dd id="recipe-window"></dd></div>
+                <div><dt><span data-copy="recipe-generation">生成配方</span></dt><dd id="recipe-generation"></dd></div>
+              </dl>
+              <p id="recipe-meaning"></p>
+              <p class="recipe-check"><span data-copy="recipe-hash">基础版源数值矩阵 SHA-256（非此 CSV 的哈希）</span> <code id="recipe-digest"></code></p>
+              <a class="recipe-source" href="https://github.com/William-Liwei/shuprophet/blob/c680e96e253be5de050b8beeec008354c5f636d7/scripts/basic_engine.py"><span data-copy="recipe-code">查看基础版复现源码</span> <svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg></a>
+            </section>
+          </div>
+        </details>
+        <noscript><p class="provenance"><span data-copy="no-js">启用 JavaScript 可浏览样例曲线。</span></p></noscript>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section evidence" id="evidence" aria-labelledby="research-title">
+    <div class="section-intro">
+      <div><p class="eyebrow"><span class="section-index">03</span> <span data-copy="research-kicker">科研背景</span></p><h2 id="research-title"><span data-copy="research-first">研究指向的问题，</span><br><span data-copy="research-second">值得亲手验证。</span></h2></div>
+      <p><span data-copy="research-description">两项研究分别探索如何辨认时序结构、如何生成时间序列。工作台把这些问题变成可以动手检查的实验。</span></p>
+    </div>
+    <div class="papers">
+      <article>
+        <div class="paper-meta"><span>STRUCTURE</span><span>KDD 2026</span></div>
+        <h3>APCL</h3><p><span data-copy="apcl-description">在簇数未知时，从时序中学习可以区分工况的表征。</span></p>
+        <div class="paper-links"><a href="https://dl.acm.org/doi/10.1145/3770855.3817773"><span data-copy="research-paper">读论文</span> <svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg></a><a href="https://github.com/William-Liwei/APCL"><span data-copy="research-code">研究代码</span> <svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></div>
+      </article>
+      <article>
+        <div class="paper-meta"><span>SYNTHESIS</span><span>NeurIPS 2026</span></div>
+        <h3>SDFlow</h3><p><span data-copy="sdflow-description">用相似性驱动的流匹配，进行非自回归时序生成。</span></p>
+        <div class="paper-links"><a href="https://arxiv.org/abs/2605.05736"><span data-copy="research-paper">读论文</span> <svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg></a><a href="https://github.com/William-Liwei/SDFlow"><span data-copy="research-code">研究代码</span> <svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></div>
+      </article>
+    </div>
+    <p class="boundary" id="boundary"><strong><span data-copy="boundary-title">样例和论文结果是两回事。</span></strong> <span data-copy="boundary-note">网页样例来自公开可跑的鼠先知引擎-基础版，采用重采样与扰动，不包含 APCL、SDFlow 或私有引擎。曲线相似不等于能够提高真实场景预测表现。</span></p>
+  </section>
+
+  <section class="start section" id="start" aria-labelledby="start-title">
+    <div class="wrap start-wrap">
+      <div class="start-copy">
+        <p class="eyebrow"><span class="section-index">04</span> <span data-copy="start-kicker">本地开始</span></p><h2 id="start-title"><span data-copy="start-first">带一段时序来。</span><br><span data-copy="start-second">带一份证据走。</span></h2>
+        <p><span data-copy="start-description">准备 Python 3.11 与 Node.js 22。可用内置样例，也可在本机导入自己的 CSV。</span></p>
+        <div class="actions"><a class="btn prime" href="https://github.com/William-Liwei/shuprophet"><span data-copy="start-repo">查看项目仓库</span> <svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg></a><a class="btn hero-link" href="https://github.com/William-Liwei/shuprophet/blob/main/docs/API.md"><span data-copy="start-docs">阅读实验文档</span> <svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></div>
+      </div>
+      <div class="terminal">
+        <div><span><span data-copy="quickstart">快速启动</span></span><button type="button" id="copy" hidden><span data-copy="quick-copy">复制命令</span></button></div>
+        <pre id="commands">git clone https://github.com/William-Liwei/shuprophet.git
 cd shuprophet
-python scripts/start_local.py</pre><p>启动后在本机打开 <code>127.0.0.1:8080</code></p><span id="copy-status" role="status"></span></div>
-</section>
+python scripts/start_local.py</pre>
+        <p><span data-copy="quick-open">启动后在本机打开</span> <code>127.0.0.1:8080</code></p><span id="copy-status" role="status"></span>
+      </div>
+      <details class="csv-preflight" id="csv-preflight" hidden>
+        <summary><span data-copy="csv-title">先在浏览器检查 CSV 格式</span></summary>
+        <div class="csv-preflight-body">
+          <div class="csv-preflight-intro">
+            <label for="local-csv"><span data-copy="choose-csv">选择本机 CSV</span></label>
+            <p id="csv-privacy"><span data-copy="csv-private">文件只在当前页面内读取，不上传、不存储，也不会展示原始值。此处只做基础版格式预检，不导入工作台或执行模型。</span></p>
+            <div class="csv-inputs">
+              <input id="local-csv" type="file" accept=".csv,text/csv" aria-describedby="csv-privacy csv-limits">
+              <button type="button" id="csv-clear" hidden><span data-copy="csv-clear">清除所选文件</span></button>
+            </div>
+            <p id="csv-limits"><span data-copy="csv-limits">支持 UTF-8、最多 2 MiB、24–20,000 个数据行、1–16 个数值变量，可带一个时间列。CSV 口径以本地基础版为准。</span></p>
+            <a class="csv-fixture" id="csv-fixture" download><span data-copy="csv-practice">没有文件？下载练习 CSV（合成）</span></a>
+          </div>
+          <section class="csv-report" aria-labelledby="csv-report-title">
+            <h3 id="csv-report-title"><span data-copy="csv-result">预检结果</span></h3>
+            <p id="csv-status" role="status"><span data-copy="csv-idle">尚未选择文件。</span></p>
+            <dl class="csv-summary" id="csv-summary" hidden>
+              <div><dt><span data-copy="csv-rows">有效行</span></dt><dd id="csv-rows"></dd></div>
+              <div><dt><span data-copy="csv-numeric">数值变量</span></dt><dd id="csv-variables"></dd></div>
+              <div><dt><span data-copy="csv-time">时间检查</span></dt><dd id="csv-time"></dd></div>
+            </dl>
+            <div class="csv-estimate" id="csv-estimate" hidden>
+              <p class="csv-estimate-label"><span data-copy="csv-estimate">估算可用窗口</span></p>
+              <div class="csv-window-fields">
+                <label><span data-copy="csv-width">窗口长度</span> <input id="csv-window" type="number" value="48" min="8" max="256" step="1"></label>
+                <label><span data-copy="csv-step">步长</span> <input id="csv-stride" type="number" value="48" min="1" max="256" step="1"></label>
+              </div>
+              <p id="csv-split"></p>
+              <p id="csv-advice" role="status"></p>
+              <button type="button" id="csv-use-fit" hidden><span data-copy="csv-adopt">采用建议参数</span></button>
+            </div>
+          </section>
+        </div>
+      </details>
+    </div>
+  </section>
 </main>
-<footer><div class="wrap"><span>鼠先知 ShuProphet / PROJECT SITE</span><a href="https://github.com/William-Liwei/shuprophet/issues">问题与贡献</a></div></footer>
+<footer><div class="wrap"><span><span data-copy="footer-brand">鼠先知 ShuProphet</span> <span class="footer-label"> <span data-copy="footer-label">/ 项目主页</span></span></span><a href="https://github.com/William-Liwei/shuprophet/issues"><span data-copy="footer-contribute">问题与贡献</span> <svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></div></footer>
 </body>
 </html>
