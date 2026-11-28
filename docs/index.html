@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a1221">
+<meta name="description" content="鼠先知 ShuProphet：从时间序列发现结构，生成候选样本，用独立留出验证，并交付可复核的实验。">
+<meta property="og:type" content="website"><meta property="og:title" content="鼠先知 ShuProphet | 把数据缺口变成可验证的实验">
+<meta property="og:description" content="面向能源、工业与时序研究的实验工作台。">
+<meta property="og:image" content="https://william-liwei.github.io/shuprophet/shuprophet-logo.png">
+<title>鼠先知 ShuProphet | 把数据缺口变成可验证的实验</title>
+<link rel="icon" type="image/png" href="./shuprophet-logo.png">
+<link rel="stylesheet" href="./shuprophet.css">
+<script src="./shuprophet-demo.js" defer></script><script src="./shuprophet.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到主要内容</a>
+<header class="top"><div class="wrap nav">
+  <a class="brand" href="#top" aria-label="鼠先知 ShuProphet，回到顶部"><img src="./shuprophet-logo.png" width="1328" height="542" alt=""/></a>
+  <nav aria-label="项目导航"><a href="#product">产品</a><a href="#evidence">科研</a><a href="#start">开始</a></nav>
+  <a class="nav-code" href="https://github.com/William-Liwei/shuprophet">GitHub</a>
+</div></header>
+<main id="main">
+<section class="wrap hero" id="top">
+  <div class="hero-copy">
+    <p class="eyebrow"><b></b> SHUPROPHET / TIME SERIES DATA STUDIO</p>
+    <h1>把数据缺口<br>变成<span>可验证的实验。</span></h1>
+    <p class="lede">当最重要的工况恰恰最少见，光有更多数据还不够。鼠先知让你找到缺口、生成候选样本，再用留出数据决定值不值得用。</p>
+    <div class="actions"><a class="btn prime" href="#workflow">探索样例</a><a class="btn" href="#start">本地运行</a></div>
+    <p class="micro">从能源负荷与设备工况出发，为时序研究和工程团队设计。</p>
+  </div>
+  <div class="console" id="workflow">
+    <div class="console-top"><div><span class="live"></span> 样例台 <small> / SIGNAL LAB</small></div><label class="pick"><span>数据</span><select id="dataset" aria-label="选择样例数据"><option value="energy">能源负荷</option><option value="equipment">设备振动</option></select></label></div>
+    <div class="chart-title"><span id="chart-heading">留出对照</span><span id="chart-unit">kW</span></div>
+    <figure>
+      <svg id="wave" viewBox="0 0 600 238" role="img" aria-labelledby="chart-name chart-desc"><title id="chart-name">合成能源样例的时间序列曲线</title><desc id="chart-desc">独立留出窗口和生成窗口的形状对照。</desc>
+        <defs><pattern id="grid" width="44" height="33" patternUnits="userSpaceOnUse"><path d="M44 0H0V33" fill="none" stroke="#24344b"/></pattern><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#5af0ec" stop-opacity=".24"/><stop offset="1" stop-color="#5af0ec" stop-opacity="0"/></linearGradient></defs>
+        <rect x="36" y="12" width="540" height="198" fill="url(#grid)"/>
+        <g id="ticks" fill="#9fadc1" font-size="11"></g>
+        <path id="area" fill="url(#fill)"/><path id="series-a" class="a"/><path id="series-b" class="b"/>
+        <path d="M36 210h540" stroke="#52617a"/><text x="36" y="230" fill="#9fadc1" font-size="11">01</text><text x="576" y="230" text-anchor="end" fill="#9fadc1" font-size="11">48</text>
+      </svg>
+      <figcaption><span><i></i><span id="legend-a">留出窗口</span></span><span id="legend-extra"><i></i><span id="legend-b">生成窗口</span></span><span class="chart-step">48 步样例</span></figcaption>
+    </figure>
+    <div class="switch" role="group" aria-label="样例实验阶段"><button type="button" data-phase="discover" aria-pressed="false">结构发现</button><button type="button" data-phase="generate" aria-pressed="false">候选生成</button><button type="button" data-phase="evaluate" aria-pressed="true">留出对照</button></div>
+    <p class="metric" id="metric" aria-live="polite">28 个训练窗口 · 7 个留出窗口 · 64 个生成候选</p>
+    <p class="provenance">内置合成数据 · 基础版实际输出的预计算样例，不是在线跑模或商业效果。</p>
+    <noscript><p class="provenance">开启 JavaScript 可切换样例曲线。产品与科研介绍不受影响。</p></noscript>
+  </div>
+</section>
+<section class="strip"><div class="wrap"><span>从数据到决策</span><div><b>结构发现</b><b>定向生成</b><b>留出对照</b><b>交付复核</b></div></div></section>
+<section class="wrap section" id="product">
+  <p class="eyebrow">THE WORKFLOW</p><h2>先找到问题，<br>再决定要不要补数据。</h2>
+  <div class="rows">
+    <article><span>01 / DISCOVER</span><h3>什么工况最缺？</h3><p>把连续信号切成可比较的窗口，查看模式占比和代表曲线。分组帮助你挑出值得检查的片段，不替代工况标签。</p></article>
+    <article><span>02 / GENERATE</span><h3>该补哪一种？</h3><p>从整体分布或指定模式生成候选窗口。来源实验、参数和随机种子都留下记录，方便复做对照。</p></article>
+    <article><span>03 / VALIDATE</span><h3>补了以后怎么看？</h3><p>不把留出数据用于生成。对比分布和模式覆盖，再决定要不要做独立的下游测试。曲线像，不代表预测一定更准。</p></article>
+    <article><span>04 / HAND OFF</span><h3>换个人，还能复核吗？</h3><p>一次导出合成 CSV、HTML／JSON 报告和校验清单。拿到 ZIP 的人能检查文件指纹，也能追溯生成配置。</p></article>
+  </div>
+</section>
+<section class="section evidence" id="evidence"><div class="wrap">
+  <p class="eyebrow">RESEARCH FOUNDATION</p><h2>两项研究，<br>一个能动手验证的工作台。</h2>
+  <div class="papers">
+    <article><p class="eyebrow">KDD 2026 / STRUCTURE</p><h3>APCL</h3><p>在簇数未知时，如何从时间序列中学习能区分工况的表征？</p><div><a href="https://dl.acm.org/doi/10.1145/3770855.3817773">读论文</a><a href="https://github.com/William-Liwei/APCL">研究代码</a></div></article>
+    <article><p class="eyebrow">NeurIPS 2026 / SYNTHESIS</p><h3>SDFlow</h3><p>如何用相似性驱动的流匹配，不依赖逐步自回归地生成时间序列？</p><div><a href="https://arxiv.org/abs/2605.05736">读论文</a><a href="https://github.com/William-Liwei/SDFlow">研究代码</a></div></article>
+  </div>
+  <p class="boundary"><strong>研究方向与当前产品分开说。</strong> 当前公开可跑的是鼠先知引擎-基础版，采用重采样与扰动，不包含 APCL、SDFlow 或私有引擎。下一步是在明确的任务上做真实数据、重采样和合成增强的对照。</p>
+</div></section>
+<section class="wrap section start" id="start">
+  <div><p class="eyebrow">START HERE</p><h2>带一段时间序列来。<br>带一个可复核的实验走。</h2><p>需要 Python 3.11 与 Node.js 22。可用内置能源或设备数据，也可在本机导入自己的 CSV。</p><div class="actions"><a class="btn prime" href="https://github.com/William-Liwei/shuprophet">查看项目仓库</a><a class="btn" href="https://github.com/William-Liwei/shuprophet/blob/main/docs/API.md">阅读实验文档</a></div></div>
+  <div class="terminal"><div>LOCAL QUICKSTART <button type="button" id="copy" hidden>复制命令</button></div><pre id="commands">git clone https://github.com/William-Liwei/shuprophet.git
+cd shuprophet
+python scripts/start_local.py</pre><p>启动后在本机打开 <code>127.0.0.1:8080</code></p><span id="copy-status" role="status"></span></div>
+</section>
+</main>
+<footer><div class="wrap"><span>鼠先知 ShuProphet / PROJECT SITE</span><a href="https://github.com/William-Liwei/shuprophet/issues">问题与贡献</a></div></footer>
+</body>
+</html>

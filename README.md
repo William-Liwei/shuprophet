@@ -1,6 +1,7 @@
 # 鼠先知 ShuProphet
 
 <img src="frontend/public/logo.png" alt="鼠先知 ShuProphet 原版标识" width="360" />
+[项目主页](https://william-liwei.github.io/shuprophet/)：产品介绍、科研资料及可切换的时序样例。
 
 **面向时间序列研究与工程团队的数据实验工作台。发现数据缺口，生成候选样本，用留出数据验证它们是否有用。**
 
