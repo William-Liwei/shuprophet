@@ -3,26 +3,49 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: public-frontend-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assert private artifacts are absent
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import PurePosixPath
+          import subprocess
+
+          files = subprocess.check_output(["git", "ls-files", "-z"]).split(b"\0")
+          forbidden_roots = {"backend", "private", ".private-release", ".secrets"}
+          forbidden_names = {"server.env", "llm_api_key", "release-manifest.json"}
+          found = 0
+          for raw in files:
+              if not raw:
+                  continue
+              p = PurePosixPath(raw.decode("utf-8", "surrogateescape").casefold())
+              private_env = (p.name == ".env" or p.name.startswith(".env.")) and p.name != ".env.example"
+              private_archive = p.name.startswith("shuprophet-private") and p.name.endswith((".tar", ".tar.gz", ".tgz", ".zip"))
+              if p.parts[0] in forbidden_roots or p.name in forbidden_names or private_env or private_archive:
+                  found += 1
+          if found:
+              raise SystemExit(f"Public checkout contains {found} tracked private artifact(s). Remove them before publishing.")
+          PY
+      - name: Check deployment configuration persistence with fixtures
+        run: python3 -m unittest discover -s scripts/tests -v
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Assert private source is absent
-        run: |
-          if git ls-files | grep -vE '(^|/)\.env\.example$' | grep -Eq '^(backend/|private/|\.private-release/|\.secrets/)|(^|/)(\.env(\..*)?|server\.env|llm_api_key)$'; then
-            echo 'Private artifacts found in public checkout'
-            exit 1
-          fi
-      - name: Check deployment configuration persistence
-        run: python3 -m unittest discover -s scripts/tests -v
       - run: npm ci
         working-directory: frontend
       - run: npm run build
