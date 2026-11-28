@@ -66,38 +66,20 @@ body {
 .s-brand {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 0 10px;
-  font-size: 22px;
-  font-weight: 650;
-  letter-spacing: -.8px;
-  color: #f3f7eb!important;
+  justify-content: flex-start;
+  margin: 0 2px;
 }
-.s-brand small {
+.s-brand img, .s-mobile-brand img {
   display: block;
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 2px;
-  color: #adc2ab;
-  margin-top: 5px;
+  width: 100%;
+  height: auto;
 }
-.s-brand-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 35px;
-  height: 40px;
-  border: 1px solid #698773;
-  border-radius: 10px;
-  background: #315241;
+.s-brand img {
+  width: min(100%, 192px);
+  border-radius: 8px;
 }
-.s-brand-icon svg {
-  width: 28px;
-  fill: none;
-  stroke: #d3dfac;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.s-mobile-brand {
+  display: none;
 }
 .s-workspace {
   display: flex;
@@ -2014,9 +1996,6 @@ body {
   .s-body {
     margin-left: 216px;
   }
-  .s-brand {
-    font-size: 20px;
-  }
   .s-main {
     padding: 28px 25px;
   }
@@ -2483,22 +2462,6 @@ body {
   padding: 27px 16px 20px;
   background: #163c31;
   border-right: 1px solid #234a3e;
-}
-.s-brand {
-  font-size: 23px;
-  letter-spacing: -.8px;
-  gap: 10px;
-}
-.s-brand small {
-  font-size: 10px;
-  letter-spacing: 1.1px;
-  color: #adccba;
-}
-.s-brand-icon {
-  width: 37px;
-  height: 39px;
-  border-color: #557969;
-  background: #264d3f;
 }
 .s-workspace {
   margin: 30px 2px 26px;
@@ -3258,12 +3221,6 @@ body {
   .s-sidebar nav a small {
     font-size: 9px;
   }
-  .s-brand {
-    font-size: 20px;
-  }
-  .s-brand small {
-    font-size: 9px;
-  }
   .s-workspace {
     padding: 10px;
     font-size: 11px;
@@ -3349,12 +3306,6 @@ body {
     font-size: 14px;
   }
   .s-sidebar nav a small {
-    font-size: 10px;
-  }
-  .s-brand {
-    font-size: 23px;
-  }
-  .s-brand small {
     font-size: 10px;
   }
   .s-main {
@@ -3578,4 +3529,22 @@ body {
 @media (max-width: 760px) {
   .s-assistant-page .s-page-heading { flex-direction: column; align-items: flex-start; gap: 9px; }
   .s-assistant-page .s-page-heading > .s-engine-label { display: inline-flex; }
+}
+
+@media (max-width: 760px) {
+  .s-mobile-brand {
+    display: block;
+    flex: 0 0 clamp(92px, 29vw, 126px);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .s-breadcrumb-prefix, .s-topbar .s-avatar {
+    display: none;
+  }
+  .s-breadcrumb {
+    min-width: 0;
+  }
+  .s-menu-toggle, .s-top-actions {
+    flex-shrink: 0;
+  }
 }

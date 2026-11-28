@@ -4,7 +4,7 @@ let pw
 for (const id of ['playwright', '/opt/codex/cua_node/lib/node_modules/playwright']) { try { pw = require(id); break } catch {} }
 const chrome = [process.env.SHUPROPHET_CHROMIUM, '/tmp/chromium', '/usr/lib/chromium/chromium'].find(x => x && fs.existsSync(x))
 const dist = path.resolve(__dirname, '../dist')
-const mimes={'.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8','.css':'text/css;charset=utf-8'}
+const mimes={'.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8','.css':'text/css;charset=utf-8','.png':'image/png'}
 const oldSource = { id: 'structure-archive', kind: 'discover', status: 'completed', config: { dataset_id: 'alpha', window: 48, columns: ['x'] }, result: { train_windows: 58, holdout_windows: 12 } }
 const oldRun = { id: 'generation-archive', kind: 'generate', status: 'completed', config: { discovery_id: oldSource.id, count: 8, target: null }, result: { columns: ['x'], evaluation: { wasserstein_mean: 0 } } }
 const alpha = { id: 'alpha', name: '能源样本甲', source: 'demo' }, beta = { id: 'beta', name: '设备样本乙', source: 'demo' }, fresh={id:'new',name:'新空间丙',source:'demo'}
@@ -26,7 +26,7 @@ test('desktop and touch: exact historical lineage, safe download, assistant cont
    const endpoint=route.slice('/api/studio'.length),token=req.headers['x-studio-token']
    const send=(code, body)=>res.writeHead(code,{'Content-Type':'application/json'}).end(JSON.stringify(body))
    if(!['workspace-one','workspace-two'].includes(token)) return send(401,{error:'需要令牌'})
-   if(endpoint==='/capabilities')return send(200,{assistant:{configured:true}})
+   if(endpoint==='/capabilities')return send(200,{engine:token==='workspace-one'?'basic':undefined,assistant:{configured:true}})
    if(endpoint==='/datasets')return send(200,{datasets:token==='workspace-one'?[alpha,beta]:[fresh],demos:[]})
    if(endpoint==='/jobs')return send(200,{jobs:token==='workspace-one'?[queued,...recent]:[]})
    if(endpoint==='/assistant'){
@@ -42,7 +42,7 @@ test('desktop and touch: exact historical lineage, safe download, assistant cont
    }
    return send(404,{error:'No fixture'})
   }
-  const file=path.resolve(dist,route.startsWith('/assets/')?'.'+route:'index.html')
+  const file=path.resolve(dist,route.startsWith('/assets/')||route==='/logo.png'?'.'+route:'index.html')
   if(!file.startsWith(dist+'/')||!fs.existsSync(file))return res.writeHead(404).end()
   res.writeHead(200,{'Content-Type':mimes[path.extname(file)]||'application/octet-stream'})
   fs.createReadStream(file).pipe(res)
@@ -56,6 +56,12 @@ test('desktop and touch: exact historical lineage, safe download, assistant cont
   p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(8000)
   await p.addInitScript(()=>{if(!sessionStorage.getItem('fixture-loaded')){sessionStorage.setItem('fixture-loaded','1');sessionStorage.setItem('studio-access-token','workspace-one')}})
   await p.goto(origin+'/experiments?job='+oldRun.id)
+  const brand=p.locator(mobile ? '.s-mobile-brand img' : '.s-brand img')
+  await brand.waitFor()
+  await p.waitForFunction(selector => document.querySelector(selector)?.naturalWidth === 1328, mobile ? '.s-mobile-brand img' : '.s-brand img')
+  assert.equal(new URL(await brand.getAttribute('src'), origin).pathname, '/logo.png')
+  assert.equal(new URL(await p.locator('link[rel=icon]').getAttribute('href'), origin).pathname, '/logo.png')
+  assert.ok(await p.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth))
   const detail=p.getByRole('region',{name:'实验详情'})
   await detail.getByRole('button',{name:'查看质量报告'}).waitFor()
   await detail.getByText(alpha.name,{exact:true}).waitFor()
@@ -87,11 +93,14 @@ test('desktop and touch: exact historical lineage, safe download, assistant cont
    assert.equal(await menu.evaluate(el=>document.activeElement===el),true)
    await menu.click()
   }
+  await p.getByText('鼠先知引擎-基础版',{exact:true}).waitFor()
   await p.getByRole('button',{name:'连接设置'}).click()
   await p.getByPlaceholder('输入访问令牌').fill('workspace-two')
   await p.getByRole('button',{name:'保存并连接'}).click()
   await selector.getByRole('option',{name:fresh.name}).waitFor({state:'attached'})
   assert.equal(await p.getByText('只属于 alpha',{exact:true}).count(),0)
+  assert.equal(await p.getByText('鼠先知引擎-私有版',{exact:true}).count(),0)
+  assert.match(await p.locator('.s-local-state').innerText(), /引擎已连接/)
   if (mobile && await menu.isVisible()) await menu.click()
   await p.getByRole('navigation',{name:'主要导航'}).getByRole('link',{name:/实验记录/}).click()
   await p.getByPlaceholder('粘贴实验编号').fill(oldRun.id)
