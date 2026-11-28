@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import axios from 'axios'
 import { isZip, exportFilename, saveDownload } from '../utils/studioDownload.mjs'
+import { isJobId, jobDatasetId } from '../utils/studioLineage.mjs'
 import { browserStore, datasetRecords, jobRecord, mergeJobs } from '../utils/studioRecords.mjs'
 
 let workspaceToken = browserStore('sessionStorage', 'studio-access-token')
@@ -19,7 +20,7 @@ export const useStudioStore = defineStore('studio', () => {
   const selected = computed(() => datasets.value.find(d => d.id === selectedId.value))
   const discoveries = computed(() => jobs.value.filter(j => j.kind === 'discover' && j.config.dataset_id === selectedId.value))
   const discovery = computed(() => discoveries.value.find(j => j.id === discoveryId.value) || discoveries.value.find(j => j.status === 'completed'))
-  const generations = computed(() => jobs.value.filter(j => j.kind === 'generate' && j.config.dataset_id === selectedId.value))
+  const generations = computed(() => jobs.value.filter(j => j.kind === 'generate' && jobDatasetId(j, jobs.value) === selectedId.value))
   const generation = computed(() => generations.value.find(j => j.id === generationId.value) || generations.value.find(j => j.status === 'completed'))
   const pending = computed(() => jobs.value.filter(j => ['queued', 'running'].includes(j.status)))
   const workspaceEpoch = ref(0)
@@ -143,12 +144,32 @@ export const useStudioStore = defineStore('studio', () => {
       return false
     } finally { if (downloads.get(id) === request) downloads.delete(id) }
   }
+  async function loadJob(id, { signal } = {}) {
+    if (!isJobId(id)) return null
+    const epoch = workspaceEpoch.value
+    try {
+      const { data } = await api.get(`/jobs/${encodeURIComponent(id)}`, { signal })
+      const row = jobRecord(data?.job ?? data)
+      if (epoch !== workspaceEpoch.value || signal?.aborted || row?.id !== id) return null
+      jobs.value = mergeJobs(jobs.value, [row])
+      return row
+    } catch (err) {
+      if (epoch === workspaceEpoch.value && !signal?.aborted && err.response?.status === 401) fail(err)
+      if (signal?.aborted || err.response?.status === 404) return null
+      throw err
+    }
+  }
   function openJob(job) {
-    select(job.config.dataset_id)
+    if (!jobRecord(job)) return false
+    const dataset = jobDatasetId(job, jobs.value)
+    if (!datasets.value.some(d => d.id === dataset)) return false
+    jobs.value = mergeJobs(jobs.value, [job])
+    select(dataset)
     if (job.kind === 'discover') discoveryId.value = job.id
     else { generationId.value = job.id; discoveryId.value = job.config.discovery_id }
+    return true
   }
   return { datasets, demos, jobs, selectedId, discoveryId, generationId, selected, discoveries, discovery,
     generations, generation, capabilities, error, loading, connected, authRequired, pending,
-    workspaceEpoch, setAccessToken, refresh, select, addDemo, upload, submit, ask, assistantContext, startPolling, stopPolling, download, openJob }
+    workspaceEpoch, setAccessToken, refresh, select, addDemo, upload, submit, ask, assistantContext, startPolling, stopPolling, download, loadJob, openJob }
 })

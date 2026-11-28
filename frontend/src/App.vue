@@ -21,7 +21,7 @@
 <script setup>
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { House, Coin, Aim, MagicStick, CircleCheck, ChatDotRound, Cpu, Reading, TrendCharts, Link, Lock, Setting, Menu, Refresh } from '@element-plus/icons-vue'
+import { House, Coin, Aim, MagicStick, CircleCheck, List, ChatDotRound, Cpu, Reading, TrendCharts, Link, Lock, Setting, Menu, Refresh } from '@element-plus/icons-vue'
 import { useStudioStore } from './stores/studio'
 import { browserStore } from './utils/studioRecords.mjs'
 const route = useRoute(), studio = useStudioStore()
@@ -46,7 +46,7 @@ async function followNavigation() {
   focusMain()
 }
 const primary = [{ path: '/', name: '工作台', en: 'Overview', icon: House }, { path: '/datasets', name: '数据集', en: 'Datasets', icon: Coin }, { path: '/discover', name: '结构发现', en: 'Discover', icon: Aim }, { path: '/generate', name: '数据生成', en: 'Generate', icon: MagicStick }, { path: '/evaluate', name: '质量评估', en: 'Evaluate', icon: CircleCheck }]
-primary.push({ path: '/assistant', name: '交互助手', en: 'Assistant', icon: ChatDotRound })
+primary.push({ path: '/experiments', name: '实验记录', en: 'Experiments', icon: List }, { path: '/assistant', name: '交互助手', en: 'Assistant', icon: ChatDotRound })
 async function connect() { settings.value = false; await studio.setAccessToken(accessToken.value) }
 onMounted(() => { studio.refresh(); studio.startPolling() })
 onUnmounted(studio.stopPolling)

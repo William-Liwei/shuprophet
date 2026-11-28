@@ -13,6 +13,7 @@ const router = createRouter({
     { path: '/datasets', component: () => import('../views/studio/DatasetsView.vue'), meta: { title: '数据集' } },
     { path: '/discover', component: () => import('../views/studio/DiscoverView.vue'), meta: { title: '结构发现' } },
     { path: '/generate', component: () => import('../views/studio/GenerateView.vue'), meta: { title: '数据生成' } },
+    { path: '/experiments', name: 'experiments', component: () => import('../views/studio/ExperimentsView.vue'), meta: { title: '实验记录' } },
     { path: '/evaluate', component: () => import('../views/studio/EvaluateView.vue'), meta: { title: '质量评估' } },
     { path: '/research', component: () => import('../views/studio/ResearchView.vue'), meta: { title: '科研与产品愿景' } },
     { path: '/tools', component: () => import('../views/studio/ToolsView.vue'), meta: { title: '下游预测工具' } },
