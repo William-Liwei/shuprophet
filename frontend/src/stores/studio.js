@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import axios from 'axios'
+import { isZip, exportFilename, saveDownload } from '../utils/studioDownload.mjs'
 import { browserStore, datasetRecords, jobRecord, mergeJobs } from '../utils/studioRecords.mjs'
 
 let workspaceToken = browserStore('sessionStorage', 'studio-access-token')
@@ -22,10 +23,11 @@ export const useStudioStore = defineStore('studio', () => {
   const generation = computed(() => generations.value.find(j => j.id === generationId.value) || generations.value.find(j => j.status === 'completed'))
   const pending = computed(() => jobs.value.filter(j => ['queued', 'running'].includes(j.status)))
   const workspaceEpoch = ref(0)
+  const downloads = new Map()
   let timer = null, polling = false, refreshSeq = 0
   function clearWorkspace() {
     workspaceEpoch.value++; refreshSeq++
-    datasets.value = []; demos.value = []; jobs.value = []; capabilities.value = null
+    datasets.value = []; demos.value = []; jobs.value = []; capabilities.value = null; downloads.clear()
     select(''); connected.value = false; loading.value = false
     browserStore('sessionStorage', 'studio-llm-conversation-v1', null)
   }
@@ -122,16 +124,24 @@ export const useStudioStore = defineStore('studio', () => {
   function startPolling() { if (!timer) timer = setInterval(poll, 1800) }
   function stopPolling() { clearInterval(timer); timer = null }
   async function download(id) {
-    error.value = ''
-    try {
-      const response = await api.get(`/jobs/${id}/export`, { responseType: 'blob' })
-      const url = URL.createObjectURL(response.data), link = document.createElement('a')
-      link.href = url; link.download = `shuprophet-${id.slice(0, 8)}.zip`; link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
-    } catch (err) {
-      if (err.response?.data instanceof Blob) { try { err.response.data = JSON.parse(await err.response.data.text()) } catch { /* fallback */ } }
-      fail(err)
+    if (!id || downloads.has(id)) return false
+    const epoch = workspaceEpoch.value
+    if (jobs.value.find(j => j.id === id)?.status !== 'completed') {
+      error.value = '实验完成后才可以下载数据包。'; return false
     }
+    const request = Symbol(id); downloads.set(id, request); error.value = ''
+    try {
+      const { data } = await api.get(`/jobs/${encodeURIComponent(id)}/export`, { responseType: 'blob' })
+      const valid = await isZip(data)
+      if (epoch !== workspaceEpoch.value) return false
+      if (!valid) { error.value = '引擎没有返回有效的 ZIP 数据包。请稍后重试。'; return false }
+      saveDownload(data, exportFilename(id))
+      return true
+    } catch (err) {
+      if (err.response?.data instanceof Blob) { try { err.response.data = JSON.parse(await err.response.data.text()) } catch { /* no JSON error */ } }
+      if (epoch === workspaceEpoch.value) fail(err)
+      return false
+    } finally { if (downloads.get(id) === request) downloads.delete(id) }
   }
   function openJob(job) {
     select(job.config.dataset_id)
