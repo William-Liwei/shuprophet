@@ -9,11 +9,12 @@
       <label class="s-field">随机种子<input v-model.number="seed" type="number" min="0" max="2147483647" step="1" required /></label>
       <button class="s-button primary" :disabled="busy || running || !studio.connected || !configCheck.ok" type="submit"><el-icon><Aim /></el-icon>{{ running ? '正在探索…' : '发现数据结构' }}</button>
       <div class="s-variable-row" role="group" aria-label="分析变量">
-        <span>分析变量 · {{ columns.length }}/{{ studio.selected.columns.length }}</span>
-        <label v-for="column in studio.selected.columns" :key="column"><input v-model="columns" type="checkbox" :value="column" />{{ column }}</label>
+        <span>分析变量 · {{ columns.length }}/{{ columnLimit }}</span>
+        <label v-for="column in studio.selected.columns" :key="column"><input v-model="columns" type="checkbox" :value="column" :disabled="!columns.includes(column) && columns.length >= columnLimit" />{{ column }}</label>
       </div>
       <small id="discovery-config-note" class="s-muted" aria-live="polite">
         <template v-if="configCheck.error">{{ configCheck.error }}</template>
+        <template v-else-if="configCheck.split">预计 {{ configCheck.split.train }} 个训练窗口、{{ configCheck.split.holdout }} 个独立留出窗口。</template>
         <template v-else-if="configCheck.windows !== null">全序列最多可切分 {{ configCheck.windows }} 个窗口；实际训练与留出窗口以实验结果为准。</template>
         <template v-else>训练和留出数据分开处理；可用窗口数以实验结果为准。</template>
       </small>
@@ -89,19 +90,21 @@ import { useStudioStore } from '../../stores/studio'
 import StudioChart from '../../components/studio/StudioChart.vue'
 import JobStatus from '../../components/studio/JobStatus.vue'
 import { base, colors, lines, percent, date } from '../../components/studio/chartOptions'
-import { checkDiscoveryConfig, discoveryPreset, discoveryWindowLimit } from '../../utils/discoveryWindowChecks.mjs'
+import { checkDiscoveryConfig, discoveryPreset, discoveryRules, discoveryWindowLimit } from '../../utils/discoveryWindowChecks.mjs'
 import { activeDiscoveryJob, discoveryIsPending, recoveryConfig } from '../../utils/discoveryHistoryControls.mjs'
 import { ALL_PATTERN_CLUSTERS, analysisVariables, patternPrototype, projectPatternPoints } from '../../utils/discoveryPatternPlots.mjs'
 const studio = useStudioStore(), windowSize = ref(48), stride = ref(48), seed = ref(42), columns = ref([]), channel = ref(0), busy = ref(false), recoveryNote = ref('')
-watch(() => studio.selected?.id, () => {
+const rules = computed(() => discoveryRules(studio.capabilities))
+const columnLimit = computed(() => Math.min(rules.value?.max_columns ?? 16, studio.selected?.columns?.length ?? 0))
+watch([() => studio.selected?.id, () => JSON.stringify(rules.value)], () => {
   recoveryNote.value = ''
-  const preset = discoveryPreset(studio.selected)
+  const preset = discoveryPreset(studio.selected, rules.value)
   columns.value = preset.columns; windowSize.value = preset.window; stride.value = preset.stride; channel.value = 0
 }, { immediate: true })
-const windowLimit = computed(() => discoveryWindowLimit(studio.selected))
+const windowLimit = computed(() => discoveryWindowLimit(studio.selected, rules.value))
 const configCheck = computed(() => checkDiscoveryConfig(studio.selected, {
   window: windowSize.value, stride: stride.value, seed: seed.value, columns: columns.value,
-}))
+}, rules.value))
 const pattern = ref(ALL_PATTERN_CLUSTERS)
 const jobLabels = { queued: '等待中', running: '执行中', failed: '失败', completed: '已完成' }
 const activeJob = computed(() => activeDiscoveryJob(studio.discoveries, studio.discoveryId))
@@ -114,7 +117,7 @@ function chooseJob(id) {
 }
 function restoreFailedConfig() {
   if (activeJob.value?.status !== 'failed') return
-  const retry = recoveryConfig(studio.selected, activeJob.value.config)
+  const retry = recoveryConfig(studio.selected, activeJob.value.config, rules.value)
   windowSize.value = retry.values.window; stride.value = retry.values.stride
   seed.value = retry.values.seed; columns.value = [...retry.values.columns]
   recoveryNote.value = retry.usedPreset ? '旧配置与当前数据不兼容，已恢复推荐设置，请调整后再提交。' : '已恢复此实验的配置。可调整后重新提交，不会自动运行。'

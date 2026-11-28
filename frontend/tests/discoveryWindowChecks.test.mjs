@@ -21,3 +21,20 @@ test('too short, stale-column, fractional, blank or out-of-range configurations 
   assert.match(checkDiscoveryConfig(dataset,{...inputs,columns:['load','load']}).error,/不同数值变量/)
   assert.match(checkDiscoveryConfig(dataset,{...inputs,columns:[]}).error,/至少选择/)
 })
+
+test('Basic preflight uses the engine split and only presets two selected variables', async () => {
+  const { discoveryRules } = await import('../src/utils/discoveryWindowChecks.mjs')
+  const basic = discoveryRules({ engine: 'basic' })
+  const d = { id:'csv', rows:120, columns:['x','y','z'] }
+  const preset = discoveryPreset(d, basic)
+  assert.deepEqual(preset.columns,['x','y'])
+  assert.deepEqual(checkDiscoveryConfig(d,preset,basic).split,{train:8,holdout:2})
+  assert.match(checkDiscoveryConfig(d,{...preset,columns:d.columns},basic).error,/1–2/)
+  const tooShort = {...d,rows:24}
+  assert.match(checkDiscoveryConfig(tooShort,discoveryPreset(tooShort,basic),basic).error,/可以预览.*不足/)
+  const first = {...d,rows:36}
+  assert.deepEqual(checkDiscoveryConfig(first,discoveryPreset(first,basic),basic).split,{train:3,holdout:1})
+  assert.match(checkDiscoveryConfig(first,{window:8,stride:8,seed:0,columns:['x','x']},basic).error,/不同数值变量/)
+  assert.deepEqual(checkDiscoveryConfig({...d,rows:20000},{ ...preset, stride:1 },basic).split,{train:180,holdout:180})
+  assert.equal(discoveryRules({engine:'private'}), null)
+})

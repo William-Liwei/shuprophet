@@ -35,6 +35,22 @@ class BasicEngineTests(unittest.TestCase):
             self.assertTrue(all(engine.stamp(z.read(k))==v for k,v in manifest['sha256'].items()))
             self.assertEqual(len(z.read('synthetic.csv').splitlines()),24*48+1)
 
+    def test_discovery_split_and_columns_match_frontend_preflight(self):
+        for n in (24,36,120):
+            rows=[[i,i+1,i+2] for i in range(n)]
+            meta=engine.profile('csv','Sample',['x','y','z'],rows,'upload')
+            engine.active['csv']=meta
+            engine.inputs['csv']=(meta,rows)
+            cfg={'dataset_id':'csv','window':max(8,n//10),'stride':max(8,n//10),'columns':['x','y']}
+            if n==24:
+                with self.assertRaisesRegex(ValueError,'可用窗口不足'):
+                    engine.discovery(cfg)
+                continue
+            result=engine.discovery(cfg)[1]
+            self.assertEqual((result['train_windows'],result['holdout_windows']), (3,1) if n==36 else (8,2))
+            with self.assertRaisesRegex(ValueError,'变量不在基础版范围'):
+                engine.discovery(dict(cfg,columns=['x','y','z']))
+
     def test_csv_parses_local_contiguous_matrix(self):
         rows='timestamp,load,temp\r\n'+''.join(f'{i},{i + 1},{i + 2}\r\n' for i in range(42))
         header='Content-Disposition: form-data; name="file"; filename="measurements.csv"'

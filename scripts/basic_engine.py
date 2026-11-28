@@ -9,6 +9,7 @@ from email.policy import default
 D=Path(__file__).resolve().parents[1]/'frontend/dist'
 ALLOW_UPLOAD=False
 LABEL='鼠先知引擎-基础版'
+DISCOVERY_RULES={'max_columns':2,'train_fraction':.8,'min_train_windows':3,'min_holdout_windows':1,'max_windows_per_split':180}
 TODAY=datetime.now(timezone.utc).isoformat()
 api='/api/studio'
 jobs={}
@@ -62,12 +63,12 @@ def discovery(cfg):
  key=cfg.get('dataset_id')
  if key not in active: raise ValueError('请先加载内置示例。')
  meta,raw=inputs[key]; names=cfg.get('columns') or meta['columns']; w=cfg.get('window',48); s=cfg.get('stride',48)
- if type(w)!=int or type(s)!=int or not 8<=w<=256 or not 1<=s<=256 or not isinstance(names,list) or not 1<=len(names)<=2 or any(n not in meta['columns'] for n in names):raise ValueError('窗口、步长或变量不在基础版范围内。')
- ix=[meta['columns'].index(n) for n in names]; cut=int(len(raw)*.8)
+ if type(w)!=int or type(s)!=int or not 8<=w<=256 or not 1<=s<=256 or not isinstance(names,list) or not 1<=len(names)<=DISCOVERY_RULES['max_columns'] or any(n not in meta['columns'] for n in names) or len(set(names))!=len(names):raise ValueError('窗口、步长或变量不在基础版范围内。')
+ ix=[meta['columns'].index(n) for n in names]; cut=int(len(raw)*DISCOVERY_RULES['train_fraction'])
  def windows(r):
-  return [[[p[j] for j in ix] for p in r[i:i+w]] for i in range(0,len(r)-w+1,s)][:180]
+  return [[[p[j] for j in ix] for p in r[i:i+w]] for i in range(0,len(r)-w+1,s)[:DISCOVERY_RULES['max_windows_per_split']]]
  train=windows(raw[:cut]);hold=windows(raw[cut:])
- if len(train)<3 or not hold:raise ValueError('可用窗口不足，请减小窗口或步长。')
+ if len(train)<DISCOVERY_RULES['min_train_windows'] or len(hold)<DISCOVERY_RULES['min_holdout_windows']:raise ValueError('可用窗口不足，请减小窗口或步长。')
  values=sorted(x[0][0] for x in train); cuts=[values[len(values)//3],values[len(values)*2//3]]
  cutgroups=assign({'cuts':cuts,'series':train})
  groups=[[r for r,g in zip(train,cutgroups) if g==k] for k in range(3)]
@@ -126,7 +127,7 @@ class H(SimpleHTTPRequestHandler):
    if not p.startswith('/assets/') and not (D/p.lstrip('/')).is_file():self.path='/index.html'
    return super().do_GET()
   p=p[len(api):]
-  if p=='/capabilities':return self.response(200,{'engine':'basic','engine_label':LABEL,'assistant':{'configured':False,'mode':'llm'}})
+  if p=='/capabilities':return self.response(200,{'engine':'basic','engine_label':LABEL,'discovery':DISCOVERY_RULES,'assistant':{'configured':False,'mode':'llm'}})
   if p=='/datasets':return self.response(200,{'datasets':list(active.copy().values()),'demos':[{k:m[k] for k in ['id','name','rows','channels']} for m,_ in demos.values()]})
   if p=='/jobs':return self.response(200,{'jobs':[j[0] for j in reversed(list(jobs.copy().values()))]})
   pieces=p.split('/')
