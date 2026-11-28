@@ -20,3 +20,19 @@ test('malformed curves and empty coverage do not synthesize zeros or shift chann
   assert.deepEqual(coverageComparison({ train_counts: [5, 2], holdout_counts: [0, 4], synthetic_counts: [9, 3] })?.real, [0, 100])
   assert.deepEqual(previewWindows({ real: [null], synthetic: [null, [[0, 0]]] }, 1), { holdout: undefined, synth: [{ index: 1, data: [0] }] })
 })
+
+import { generationProvenance } from '../src/components/studio/experimentEvidence.mjs'
+test('generation provenance ignores newer source or matching IDs belonging to another dataset', () => {
+  const job = { config: { dataset_id: 'dataset-1', discovery_id: 'older', target: 0 } }
+  const original = { id: 'older', kind: 'discover', status: 'completed', config: { dataset_id: 'dataset-1' }, result: { train_windows: 54, holdout_windows: 12, clusters: [{ id: 0, name: '低负载' }] } }
+  const newer = { ...original, id: 'latest', result: { train_windows: 31, holdout_windows: 4 } }
+  const wrong = { ...original, config: { dataset_id: 'dataset-2' } }
+  const lookup = generationProvenance(job, [newer, wrong, original], [{ id: 'dataset-2', name: 'new' }, { id: 'dataset-1', name: 'right' }])
+  assert.equal(lookup.dataset.name, 'right')
+  assert.equal(lookup.cluster.name, '低负载')
+  assert.equal(lookup.holdout, 12)
+  const missing = generationProvenance(job, [newer, wrong], [])
+  assert.equal(missing.discovery, undefined)
+  assert.equal(missing.holdout, undefined)
+  assert.equal(missing.target, 0)
+})

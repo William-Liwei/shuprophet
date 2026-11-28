@@ -49,3 +49,16 @@ export function relativeGain(utility) {
   if (gain === 0) return '本次未观察到误差变化'
   return gain > 0 ? `本次误差下降 ${gain.toFixed(1)}% · 需进一步验证` : `本次误差增加 ${Math.abs(gain).toFixed(1)}% · 未观察到收益`
 }
+export function generationProvenance(job, jobs, datasets) {
+  const config = record(job?.config)
+  if (!config) return null
+  const datasetId = typeof config.dataset_id === 'string' ? config.dataset_id : null
+  const discoveryId = typeof config.discovery_id === 'string' ? config.discovery_id : null
+  const dataset = Array.isArray(datasets) ? datasets.find(x => x?.id === datasetId) : null
+  const discovery = Array.isArray(jobs) ? jobs.find(x => x?.id === discoveryId && x.kind === 'discover' &&
+    x.status === 'completed' && x.config?.dataset_id === datasetId) : null
+  const result = record(discovery?.result)
+  const target = config.target === null ? 'all' : isCount(config.target) ? config.target : null
+  const cluster = typeof target === 'number' && Array.isArray(result?.clusters) ? result.clusters.find(c => c?.id === target) : null
+  return { datasetId, discoveryId, dataset, discovery, target, cluster, train: result?.train_windows, holdout: result?.holdout_windows }
+}
