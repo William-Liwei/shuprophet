@@ -9,15 +9,34 @@ export function jobRecord(row) {
     ['discover', 'generate'].includes(row.kind) && states.has(row.status) &&
     row.config && typeof row.config === 'object' && !Array.isArray(row.config) ? row : null
 }
+function keepJob(prior, row) {
+  return !prior || order[row.status] > order[prior.status] ||
+    (row.status === prior.status && (!prior.result || row.result)) ? row : prior
+}
+export function rememberJob(cache, row, limit = 24) {
+  if (!jobRecord(row)) return cache
+  const next = new Map(cache)
+  const updated = keepJob(next.get(row.id), row)
+  next.delete(row.id)
+  next.set(row.id, updated)
+  while (next.size > limit) next.delete(next.keys().next().value)
+  return next
+}
+export function refreshRememberedJobs(cache, incoming) {
+  const next = new Map(cache)
+  for (const row of incoming) if (jobRecord(row) && next.has(row.id)) {
+    next.set(row.id, keepJob(next.get(row.id), row))
+  }
+  return next
+}
+export function combineJobLists(recent, remembered) {
+  const rows = new Map(recent.map(row => [row.id, row]))
+  for (const row of remembered.values()) rows.set(row.id, keepJob(rows.get(row.id), row))
+  return [...rows.values()]
+}
 export function mergeJobs(current, incoming) {
   const byId = new Map(current.filter(jobRecord).map(row => [row.id, row]))
-  for (const row of incoming.filter(jobRecord)) {
-    const prior = byId.get(row.id)
-    if (!prior || order[row.status] > order[prior.status] ||
-        (row.status === prior.status && (!prior.result || row.result))) {
-      byId.set(row.id, row)
-    }
-  }
+  for (const row of incoming.filter(jobRecord)) byId.set(row.id, keepJob(byId.get(row.id), row))
   const latest = [...byId.values()].sort((a, b) =>
     (Date.parse(b.created) || 0) - (Date.parse(a.created) || 0))
   // Pending jobs remain visible even while a server's recent-jobs window rolls over.

@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import axios from 'axios'
 import { isZip, exportFilename, saveDownload } from '../utils/studioDownload.mjs'
 import { isJobId, jobDatasetId } from '../utils/studioLineage.mjs'
-import { browserStore, datasetRecords, jobRecord, mergeJobs } from '../utils/studioRecords.mjs'
+import { browserStore, datasetRecords, jobRecord, mergeJobs, rememberJob, refreshRememberedJobs, combineJobLists } from '../utils/studioRecords.mjs'
 
 let workspaceToken = browserStore('sessionStorage', 'studio-access-token')
 const api = axios.create({ baseURL: '/api/studio', timeout: 30000 })
@@ -13,7 +13,14 @@ api.interceptors.request.use(config => {
 })
 
 export const useStudioStore = defineStore('studio', () => {
-  const datasets = ref([]), demos = ref([]), jobs = ref([]), capabilities = ref(null)
+  const datasets = ref([]), demos = ref([]), recentJobs = ref([]), capabilities = ref(null)
+  const rememberedJobs = ref(new Map())
+  const jobs = computed(() => combineJobLists(recentJobs.value, rememberedJobs.value))
+  function acceptRecent(rows, newlySubmitted = false) {
+    recentJobs.value = newlySubmitted ? mergeJobs(rows, recentJobs.value) : mergeJobs(recentJobs.value, rows)
+    if (rememberedJobs.value.size) rememberedJobs.value = refreshRememberedJobs(rememberedJobs.value, rows)
+  }
+  function remember(row) { rememberedJobs.value = rememberJob(rememberedJobs.value, row) }
   const selectedId = ref(browserStore('localStorage', 'studio-dataset'))
   const discoveryId = ref(''), generationId = ref(''), error = ref('')
   const loading = ref(false), connected = ref(false), authRequired = ref(false)
@@ -28,7 +35,7 @@ export const useStudioStore = defineStore('studio', () => {
   let timer = null, polling = false, refreshSeq = 0
   function clearWorkspace() {
     workspaceEpoch.value++; refreshSeq++
-    datasets.value = []; demos.value = []; jobs.value = []; capabilities.value = null; downloads.clear()
+    datasets.value = []; demos.value = []; recentJobs.value = []; rememberedJobs.value = new Map(); capabilities.value = null; downloads.clear()
     select(''); connected.value = false; loading.value = false
     browserStore('sessionStorage', 'studio-llm-conversation-v1', null)
   }
@@ -58,7 +65,7 @@ export const useStudioStore = defineStore('studio', () => {
           !engines.data || typeof engines.data !== 'object') throw new Error('Invalid studio response')
       datasets.value = datasetRecords(library.data.datasets)
       demos.value = Array.isArray(library.data.demos) ? library.data.demos.filter(x => x && typeof x === 'object') : []
-      jobs.value = mergeJobs(jobs.value, experiments.data.jobs)
+      acceptRecent(experiments.data.jobs)
       capabilities.value = engines.data
       connected.value = true; authRequired.value = false
       if (!selected.value && datasets.value.length) select(datasets.value[0].id)
@@ -93,7 +100,7 @@ export const useStudioStore = defineStore('studio', () => {
     const requestedDataset = selectedId.value
     const job = jobRecord(await action(`/${kind}`, config))
     if (!job) { error.value = '引擎未返回有效的实验编号。请先查看实验记录，避免重复提交。'; throw new Error(error.value) }
-    jobs.value = mergeJobs([job], jobs.value)
+    acceptRecent([job], true)
     if (requestedDataset === selectedId.value) {
       if (kind === 'discover') discoveryId.value = job.id
       else generationId.value = job.id
@@ -119,7 +126,7 @@ export const useStudioStore = defineStore('studio', () => {
     const seq = refreshSeq
     try {
       const { data } = await api.get('/jobs')
-      if (seq === refreshSeq && Array.isArray(data?.jobs)) jobs.value = mergeJobs(jobs.value, data.jobs)
+      if (seq === refreshSeq && Array.isArray(data?.jobs)) acceptRecent(data.jobs)
     } catch (err) { if (seq === refreshSeq) fail(err) } finally { polling = false }
   }
   function startPolling() { if (!timer) timer = setInterval(poll, 1800) }
@@ -151,7 +158,7 @@ export const useStudioStore = defineStore('studio', () => {
       const { data } = await api.get(`/jobs/${encodeURIComponent(id)}`, { signal })
       const row = jobRecord(data?.job ?? data)
       if (epoch !== workspaceEpoch.value || signal?.aborted || row?.id !== id) return null
-      jobs.value = mergeJobs(jobs.value, [row])
+      remember(row)
       return row
     } catch (err) {
       if (epoch === workspaceEpoch.value && !signal?.aborted && err.response?.status === 401) fail(err)
@@ -163,7 +170,7 @@ export const useStudioStore = defineStore('studio', () => {
     if (!jobRecord(job)) return false
     const dataset = jobDatasetId(job, jobs.value)
     if (!datasets.value.some(d => d.id === dataset)) return false
-    jobs.value = mergeJobs(jobs.value, [job])
+    remember(job)
     select(dataset)
     if (job.kind === 'discover') discoveryId.value = job.id
     else { generationId.value = job.id; discoveryId.value = job.config.discovery_id }

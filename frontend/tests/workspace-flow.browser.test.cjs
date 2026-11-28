@@ -9,6 +9,12 @@ const oldSource = { id: 'structure-archive', kind: 'discover', status: 'complete
 const oldRun = { id: 'generation-archive', kind: 'generate', status: 'completed', config: { discovery_id: oldSource.id, count: 8, target: null }, result: { columns: ['x'], evaluation: { wasserstein_mean: 0 } } }
 const alpha = { id: 'alpha', name: '能源样本甲', source: 'demo' }, beta = { id: 'beta', name: '设备样本乙', source: 'demo' }, fresh={id:'new',name:'新空间丙',source:'demo'}
 const queued = { id:'current-queue', kind:'discover', status:'queued', config:{ dataset_id:'beta' } }
+// The exact-ID lookup is not part of the recent endpoint. Saturate that window
+// with newer terminal records to catch eviction before review/export.
+const recent=Array.from({length:150},(_,i)=>({
+  id:'recent-'+i,kind:'discover',status:i%2?'failed':'completed',created:'2026-11-28T09:00:00Z',
+  config:{dataset_id:'beta'},
+}))
 const zip=Buffer.from([80,75,5,6,...Array(18).fill(0)])
 test('desktop and touch: exact historical lineage, safe download, assistant context isolation and workspace access change', {
  skip: !pw || !chrome || !fs.existsSync(path.join(dist,'index.html')), timeout: 60000,
@@ -22,7 +28,7 @@ test('desktop and touch: exact historical lineage, safe download, assistant cont
    if(!['workspace-one','workspace-two'].includes(token)) return send(401,{error:'需要令牌'})
    if(endpoint==='/capabilities')return send(200,{assistant:{configured:true}})
    if(endpoint==='/datasets')return send(200,{datasets:token==='workspace-one'?[alpha,beta]:[fresh],demos:[]})
-   if(endpoint==='/jobs')return send(200,{jobs:token==='workspace-one'?[queued]:[]})
+   if(endpoint==='/jobs')return send(200,{jobs:token==='workspace-one'?[queued,...recent]:[]})
    if(endpoint==='/assistant'){
     let raw='';for await(const part of req)raw+=part
     const body=JSON.parse(raw);requests.push(body)
@@ -86,6 +92,12 @@ test('desktop and touch: exact historical lineage, safe download, assistant cont
   await p.getByRole('button',{name:'保存并连接'}).click()
   await selector.getByRole('option',{name:fresh.name}).waitFor({state:'attached'})
   assert.equal(await p.getByText('只属于 alpha',{exact:true}).count(),0)
+  if (mobile && await menu.isVisible()) await menu.click()
+  await p.getByRole('navigation',{name:'主要导航'}).getByRole('link',{name:/实验记录/}).click()
+  await p.getByPlaceholder('粘贴实验编号').fill(oldRun.id)
+  await p.getByRole('button',{name:'打开记录'}).click()
+  await p.getByText('没有找到此实验，或当前工作区无法访问。',{exact:true}).waitFor()
+  assert.equal(await p.getByRole('button',{name:'下载本次数据包'}).count(),0)
   assert.deepEqual(errors,[])
   await p.close()
  }} finally { await browser.close();await new Promise(r=>server.close(r)) }
