@@ -32,9 +32,54 @@
       <span v-if="recoveryNote" class="s-muted" role="status">{{ recoveryNote }}</span>
     </div>
     <div v-if="!activeJob && !running" class="s-panel s-empty"><el-icon><DataAnalysis /></el-icon><h3>让模式自己浮现</h3><p>选择分析变量与窗口长度，鼠先知引擎将建立结构探索实验。</p><small>数据按时间划分，末尾 20% 预留给后续独立评估。</small></div>
-    <template v-if="result"><section class="s-stats-row"><div><span>发现模式</span><strong>{{ result.clusters.length.toString().padStart(2, '0') }}</strong><small>由数据结构探索得到</small></div><div><span>训练窗口</span><strong>{{ result.train_windows }}</strong><small>用于结构发现与生成</small></div><div><span>独立留出窗口</span><strong>{{ result.holdout_windows }}</strong><small>仅用于后续质量评估</small></div><div><span>低覆盖模式</span><strong>{{ result.clusters.filter(c => c.underrepresented).length }}</strong><small>占比低于 15%，建议审查</small></div></section>
-    <div class="s-two-col"><section class="s-panel"><div class="s-section-heading"><h2>模式分布</h2><span>二维结构投影</span></div><StudioChart :option="scatter" :height="310" /><p class="s-chart-note">每个点代表一个训练窗口；二维投影用于探索，不代表真实类别标签。</p></section><section class="s-panel"><div class="s-section-heading"><h2>数据覆盖</h2><span>{{ result.train_windows }} 个窗口</span></div><div v-for="cluster in result.clusters" :key="cluster.id" class="s-coverage-row"><div><span><i :style="{ background: colors[cluster.id] }"></i>{{ cluster.name }}</span><strong>{{ percent(cluster.share) }} <small>{{ cluster.count }} 个</small></strong></div><div class="s-progress-track"><span :style="{ width: percent(cluster.share), background: colors[cluster.id] }"></span></div><small v-if="cluster.underrepresented" class="s-amber">样本较少 · 可进一步检查覆盖需求</small></div><p class="s-chart-note">低占比不等于异常；是否需要补充，由具体下游任务决定。</p></section></div>
-    <div class="s-section-heading"><h2>模式原型与代表曲线</h2><label class="s-inline-field">查看变量<select v-model.number="channel"><option v-for="(name, i) in activeJob.config.columns" :key="name" :value="i">{{ name }}</option></select></label></div><section class="s-prototype-grid"><article v-for="cluster in result.clusters" :key="cluster.id" class="s-panel s-prototype"><div class="s-section-heading"><h3><i class="s-color-dot" :style="{ background: colors[cluster.id] }"></i>{{ cluster.name }}</h3><span :class="['s-status', cluster.underrepresented ? 'planned' : 'completed']">{{ cluster.underrepresented ? '低覆盖' : '已识别' }}</span></div><StudioChart :option="prototype(cluster)" :height="170" /><div class="s-prototype-bottom"><span>{{ cluster.count }} 个窗口 · {{ percent(cluster.share) }}</span><RouterLink :to="{ path: '/generate', query: { target: cluster.id } }" class="s-text-link">扩充此模式 ↗</RouterLink></div></article></section><div class="s-bottom-callout"><div><strong>理解结构之后，创造新的可能。</strong><p>选择目标模式，构建候选数据，并验证它对下游任务是否有用。</p></div><RouterLink to="/generate" class="s-button primary">进入数据生成 →</RouterLink></div></template></template>
+    <template v-if="result">
+      <section class="s-stats-row">
+        <div><span>发现模式</span><strong>{{ clusters.length.toString().padStart(2, '0') }}</strong><small>由数据结构探索得到</small></div>
+        <div><span>训练窗口</span><strong>{{ result.train_windows ?? '—' }}</strong><small>用于结构发现与生成</small></div>
+        <div><span>独立留出窗口</span><strong>{{ result.holdout_windows ?? '—' }}</strong><small>仅用于后续质量评估</small></div>
+        <div><span>低覆盖模式</span><strong>{{ clusters.filter(c => c.underrepresented).length }}</strong><small>占比低于 15%，建议审查</small></div>
+      </section>
+      <div class="s-two-col">
+        <section class="s-panel">
+          <div class="s-section-heading">
+            <h2>模式分布</h2>
+            <label v-if="clusters.length" class="s-inline-field">投影模式<select v-model="pattern">
+              <option :value="ALL_PATTERN_CLUSTERS">全部模式</option>
+              <option v-for="cluster in clusters" :key="cluster.id" :value="String(cluster.id)">{{ cluster.name }}</option>
+            </select></label>
+          </div>
+          <StudioChart v-if="pointCount" :option="scatter" :height="310" role="img" :aria-label="'二维结构投影，共 ' + pointCount + ' 个有效点'" />
+          <p v-else class="s-muted" role="status">没有可显示的投影点。可查看数据覆盖或模式代表曲线。</p>
+          <p class="s-chart-note">{{ pointCount }} 个有效投影点；每点代表一个训练窗口。二维投影用于探索，不代表真实类别标签。</p>
+        </section>
+        <section class="s-panel">
+          <div class="s-section-heading"><h2>数据覆盖</h2><span>{{ result.train_windows ?? '—' }} 个窗口</span></div>
+          <div v-for="cluster in clusters" :key="cluster.id" class="s-coverage-row">
+            <div><span><i :style="{ background: clusterColor(cluster.id) }"></i>{{ cluster.name }}</span><strong>{{ percent(cluster.share) }} <small>{{ cluster.count ?? '—' }} 个</small></strong></div>
+            <div class="s-progress-track"><span :style="{ width: percent(cluster.share ?? 0), background: clusterColor(cluster.id) }"></span></div>
+            <small v-if="cluster.underrepresented" class="s-amber">样本较少 · 可进一步检查覆盖需求</small>
+          </div>
+          <p v-if="!clusters.length" class="s-muted">此实验没有返回可用的模式分类。</p>
+          <p class="s-chart-note">低占比不等于异常；是否需要补充，由具体下游任务决定。</p>
+        </section>
+      </div>
+      <div class="s-section-heading">
+        <h2>模式原型与代表曲线</h2>
+        <label v-if="variables.length" class="s-inline-field">查看变量<select v-model.number="channel">
+          <option v-for="variable in variables" :key="variable.index" :value="variable.index">{{ variable.name }}</option>
+        </select></label>
+      </div>
+      <section class="s-prototype-grid">
+        <article v-for="item in prototypeRows" :key="item.cluster.id" class="s-panel s-prototype">
+          <div class="s-section-heading"><h3><i class="s-color-dot" :style="{ background: clusterColor(item.cluster.id) }"></i>{{ item.cluster.name }}</h3><span :class="['s-status', item.cluster.underrepresented ? 'planned' : 'completed']">{{ item.cluster.underrepresented ? '低覆盖' : '已识别' }}</span></div>
+          <StudioChart v-if="item.data.available && variables.length" :option="prototype(item)" :height="170" role="img" :aria-label="item.cluster.name + ' · ' + (variables[channel]?.name || '当前变量') + ' · 模式均值和代表窗口'" />
+          <p v-else class="s-muted">此模式没有返回当前变量的可用代表曲线。</p>
+          <div class="s-prototype-bottom"><span>{{ item.cluster.count ?? '—' }} 个窗口 · {{ percent(item.cluster.share) }}</span><RouterLink :to="{ path: '/generate', query: { target: item.cluster.id } }" class="s-text-link">扩充此模式 ↗</RouterLink></div>
+        </article>
+      </section>
+      <div v-if="clusters.length" class="s-bottom-callout"><div><strong>理解结构之后，创造新的可能。</strong><p>选择目标模式，构建候选数据，并验证它对下游任务是否有用。</p></div><RouterLink to="/generate" class="s-button primary">进入数据生成 →</RouterLink></div>
+    </template>
+    </template>
   </div>
 </template>
 <script setup>
@@ -46,6 +91,7 @@ import JobStatus from '../../components/studio/JobStatus.vue'
 import { base, colors, lines, percent, date } from '../../components/studio/chartOptions'
 import { checkDiscoveryConfig, discoveryPreset, discoveryWindowLimit } from '../../utils/discoveryWindowChecks.mjs'
 import { activeDiscoveryJob, discoveryIsPending, recoveryConfig } from '../../utils/discoveryHistoryControls.mjs'
+import { ALL_PATTERN_CLUSTERS, analysisVariables, patternPrototype, projectPatternPoints } from '../../utils/discoveryPatternPlots.mjs'
 const studio = useStudioStore(), windowSize = ref(48), stride = ref(48), seed = ref(42), columns = ref([]), channel = ref(0), busy = ref(false), recoveryNote = ref('')
 watch(() => studio.selected?.id, () => {
   recoveryNote.value = ''
@@ -56,9 +102,10 @@ const windowLimit = computed(() => discoveryWindowLimit(studio.selected))
 const configCheck = computed(() => checkDiscoveryConfig(studio.selected, {
   window: windowSize.value, stride: stride.value, seed: seed.value, columns: columns.value,
 }))
+const pattern = ref(ALL_PATTERN_CLUSTERS)
 const jobLabels = { queued: '等待中', running: '执行中', failed: '失败', completed: '已完成' }
 const activeJob = computed(() => activeDiscoveryJob(studio.discoveries, studio.discoveryId))
-watch(() => activeJob.value?.id, () => { channel.value = 0; recoveryNote.value = '' })
+watch(() => activeJob.value?.id, () => { channel.value = 0; pattern.value = ALL_PATTERN_CLUSTERS; recoveryNote.value = '' })
 const running = computed(() => studio.discoveries.some(discoveryIsPending))
 const result = computed(() => activeJob.value?.status === 'completed' ? activeJob.value.result : null)
 function chooseJob(id) {
@@ -72,8 +119,35 @@ function restoreFailedConfig() {
   seed.value = retry.values.seed; columns.value = [...retry.values.columns]
   recoveryNote.value = retry.usedPreset ? '旧配置与当前数据不兼容，已恢复推荐设置，请调整后再提交。' : '已恢复此实验的配置。可调整后重新提交，不会自动运行。'
 }
-const scatter = computed(() => ({ ...base, grid: { left: 44, right: 16, top: 40, bottom: 38, containLabel: true }, tooltip: { ...base.tooltip, trigger: 'item' }, xAxis: { ...base.xAxis, type: 'value', name: '结构维度 1', nameLocation: 'middle', nameGap: 28 }, yAxis: { ...base.yAxis, name: '结构维度 2', nameLocation: 'middle', nameGap: 32 }, series: (result.value?.clusters || []).map(c => ({ name: c.name, type: 'scatter', symbolSize: 10, itemStyle: { opacity: 0.8, borderColor: '#ffffff', borderWidth: 1 }, data: result.value.points.filter(p => p.cluster === c.id).map(p => [p.x, p.y]) })) }))
-function prototype(c) { return { ...lines([{ name: '代表窗口', data: c.representative.map(p => p[channel.value]), lineStyle: { width: 1, type: 'dashed' }, itemStyle: { color: '#bdc9c1' } }, { name: '模式均值', data: c.mean_curve.map(p => p[channel.value]), itemStyle: { color: colors[c.id] } }]), grid: { left: 6, right: 6, top: 28, bottom: 4, containLabel: true } } }
+const clusters = computed(() => Array.isArray(result.value?.clusters) ? result.value.clusters.filter(c => c?.id != null) : [])
+const variables = computed(() => analysisVariables(activeJob.value?.config, result.value, studio.selected))
+const coloring = computed(() => new Map(clusters.value.map((c, i) => [String(c.id), colors[i % colors.length]])))
+const clusterColor = id => coloring.value.get(String(id)) || colors[0]
+const projection = computed(() => projectPatternPoints(result.value?.points, clusters.value.map(c => c.id)))
+const visibleClusters = computed(() => pattern.value === ALL_PATTERN_CLUSTERS ? clusters.value : clusters.value.filter(c => String(c.id) === pattern.value))
+const pointCount = computed(() => visibleClusters.value.reduce((n, c) => n + (projection.value.get(String(c.id))?.length || 0), 0))
+const scatter = computed(() => ({
+  ...base,
+  grid: { left: 44, right: 16, top: 40, bottom: 38, containLabel: true },
+  tooltip: { ...base.tooltip, trigger: 'item' },
+  xAxis: { ...base.xAxis, type: 'value', name: '结构维度 1', nameLocation: 'middle', nameGap: 28 },
+  yAxis: { ...base.yAxis, name: '结构维度 2', nameLocation: 'middle', nameGap: 32 },
+  series: visibleClusters.value.map(c => ({
+    name: c.name, type: 'scatter', symbolSize: 10,
+    itemStyle: { color: clusterColor(c.id), opacity: 0.8, borderColor: '#ffffff', borderWidth: 1 },
+    data: projection.value.get(String(c.id)) || [],
+  })),
+}))
+const prototypeRows = computed(() => clusters.value.map(cluster => ({ cluster, data: patternPrototype(cluster, channel.value) })))
+function prototype({ cluster, data }) {
+  return {
+    ...lines([
+      { name: '代表窗口', data: data.example, lineStyle: { width: 1, type: 'dashed' }, itemStyle: { color: '#bdc9c1' } },
+      { name: '模式均值', data: data.mean, itemStyle: { color: clusterColor(cluster.id) } },
+    ], data.labels),
+    grid: { left: 6, right: 6, top: 28, bottom: 4, containLabel: true },
+  }
+}
 async function run() {
   if (busy.value || running.value || !studio.connected || !configCheck.value.ok) return
   busy.value = true
