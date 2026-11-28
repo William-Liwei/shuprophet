@@ -62,14 +62,14 @@ export const useStudioStore = defineStore('studio', () => {
     } catch (err) { if (seq === refreshSeq) { connected.value = false; fail(err) } }
     finally { if (seq === refreshSeq) loading.value = false }
   }
-  async function action(path, payload, options = {}) {
+  async function action(path, payload, { quiet = false, ...options } = {}) {
     error.value = ''
     const epoch = workspaceEpoch.value
     try {
       const { data } = await api.post(path, payload, options)
       if (epoch !== workspaceEpoch.value) throw new Error('Workspace changed')
       return data
-    } catch (err) { if (epoch === workspaceEpoch.value && !axios.isCancel(err)) fail(err); throw err }
+    } catch (err) { if (epoch === workspaceEpoch.value && !axios.isCancel(err) && (!quiet || err.response?.status === 401)) fail(err); throw err }
   }
   async function addDemo(id) {
     const epoch = workspaceEpoch.value
@@ -108,7 +108,7 @@ export const useStudioStore = defineStore('studio', () => {
     }
   }
   async function ask(message, history = [], context = assistantContext()) {
-    return action('/assistant', { message, history, ...context }, { timeout: 60000 })
+    return action('/assistant', { message, history, ...context }, { timeout: 60000, quiet: true })
   }
   async function poll() {
     if (polling || !connected.value || !pending.value.length) return
