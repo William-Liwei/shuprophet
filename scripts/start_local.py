@@ -1,4 +1,4 @@
-"""One command local Studio setup/start. Requires the private backend delivery."""
+"""One command local Studio setup/start."""
 
 import argparse
 import os
@@ -16,18 +16,18 @@ def main():
     parser.add_argument("--port", type=int, default=8080)
     args = parser.parse_args()
     requirements = ROOT / "backend" / "requirements-studio.txt"
-    if not requirements.exists():
-        parser.error("Private engine delivery missing. Restore the owner-provided backend/ directory first.")
+    private = requirements.is_file() and (ROOT / "backend" / "studio_app.py").is_file()
     if not 1 <= args.port <= 65535:
         parser.error("Port must be between 1 and 65535")
     python = sys.executable
     if not args.skip_setup:
-        venv = ROOT / ".venv-studio"
-        interpreter = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-        if not interpreter.exists():
-            subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
-        python = str(interpreter)
-        subprocess.run([python, "-m", "pip", "install", "-r", str(requirements)], check=True)
+        if private:
+            venv = ROOT / ".venv-studio"
+            interpreter = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+            if not interpreter.exists():
+                subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
+            python = str(interpreter)
+            subprocess.run([python, "-m", "pip", "install", "-r", str(requirements)], check=True)
         npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
         if not npm:
             parser.error("Node.js 22+ and npm are required")
@@ -38,7 +38,13 @@ def main():
     print(f"ShuProphet Data Studio: http://127.0.0.1:{args.port}", flush=True)
     environment = {**os.environ, "PORT": str(args.port)}
     try:
-        subprocess.run([python, "studio_app.py"], cwd=ROOT / "backend", env=environment, check=True)
+        if private:
+            subprocess.run([python, "studio_app.py"], cwd=ROOT / "backend", env=environment, check=True)
+        else:
+            dist = ROOT / "frontend/dist"
+            if not (dist / "index.html").is_file():
+                dist = ROOT / "dist"
+            subprocess.run([python, str(ROOT / "scripts/basic_engine.py"), "--port", str(args.port), "--dist", str(dist)], cwd=ROOT, check=True)
     except KeyboardInterrupt:
         pass
 
