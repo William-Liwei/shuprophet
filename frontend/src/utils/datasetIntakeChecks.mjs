@@ -26,10 +26,11 @@ function firstRecords(text, limit = 3) {
   return records
 }
 
-export async function checkDatasetCsv(file) {
+export async function checkDatasetCsv(file, maxBytes = MAX_BYTES) {
   if (!file || typeof file.name !== 'string' || !/\.csv$/i.test(file.name)) return { error: '请选择以 .csv 结尾的文件。' }
   if (!file.size) return { error: '这个文件为空。请上传包含表头和数据行的 CSV。' }
-  if (file.size > MAX_BYTES) return { error: '文件超过 10 MB。请缩小时间范围或减少数据行后重试。' }
+  const limit = Number.isSafeInteger(maxBytes) && maxBytes > 0 ? Math.min(MAX_BYTES,maxBytes) : MAX_BYTES
+  if (file.size > limit) return { error: `文件超过 ${limit / 1024 / 1024} MB。请缩小时间范围或减少数据行后重试。` }
   let buffer
   try { buffer = await file.arrayBuffer() } catch { return { error: '无法读取这个文件。请重新选择文件后重试。' } }
   let text

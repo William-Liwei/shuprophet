@@ -56,12 +56,19 @@ export function generationProvenance(job, jobs, datasets) {
   const discoveryId = typeof config.discovery_id === 'string' ? config.discovery_id : null
   const discovery = Array.isArray(jobs) ? jobs.find(x => x?.id === discoveryId && x.kind === 'discover' &&
     x.status === 'completed' && typeof x.config?.dataset_id === 'string' && (!explicitDatasetId || x.config.dataset_id === explicitDatasetId)) : null
+  // A portable recipe may be available even after the upstream job leaves the workspace list.
+  const packageRecipe = record(job?.result?.discovery)
+  const embeddedConfig = record(packageRecipe?.config)
+  const embedded = discoveryId && packageRecipe?.id === discoveryId &&
+    explicitDatasetId && embeddedConfig?.dataset_id === explicitDatasetId ? packageRecipe : null
+  const recipeConfig = record(discovery?.config) || (embedded ? embeddedConfig : null)
   const datasetId = explicitDatasetId || discovery?.config.dataset_id || null
   const dataset = Array.isArray(datasets) ? datasets.find(x => x?.id === datasetId) : null
   const result = record(discovery?.result)
   const target = config.target === null ? 'all' : isCount(config.target) ? config.target : null
   const cluster = typeof target === 'number' && Array.isArray(result?.clusters) ? result.clusters.find(c => c?.id === target) : null
-  return { datasetId, discoveryId, dataset, discovery, target, cluster, train: result?.train_windows, holdout: result?.holdout_windows }
+  return { datasetId, discoveryId, dataset, discovery, embedded, recipeConfig, target, cluster,
+    train: result?.train_windows ?? embedded?.train_windows, holdout: result?.holdout_windows ?? embedded?.holdout_windows }
 }
 
 export function reviewSelection(query, jobs, fallback) {

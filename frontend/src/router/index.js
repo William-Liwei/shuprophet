@@ -1,8 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/studio/OverviewView.vue'
+import WorkspaceMissingView from '../views/studio/WorkspaceMissingView.vue'
+import { workspaceScrollGoal } from '../utils/workspaceNavigationFlow.mjs'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior: workspaceScrollGoal,
   routes: [
     {
       path: '/',
@@ -17,8 +20,8 @@ const router = createRouter({
     { path: '/evaluate', component: () => import('../views/studio/EvaluateView.vue'), meta: { title: '质量评估' } },
     { path: '/research', component: () => import('../views/studio/ResearchView.vue'), meta: { title: '科研与产品愿景' } },
     { path: '/tools', component: () => import('../views/studio/ToolsView.vue'), meta: { title: '下游预测工具' } },
+    { path: '/help', component: () => import('../views/studio/WorkspaceHelpView.vue'), meta: { title: '连接与自助排查' } },
     { path: '/assistant', component: () => import('../views/studio/AssistantView.vue'), meta: { title: '交互助手' } },
-    { path: '/:pathMatch(.*)*', redirect: '/' },
     {
       path: '/agent',
       name: 'agent',
@@ -89,7 +92,8 @@ const router = createRouter({
       name: 'admin',
       component: () => import('../views/AdminView.vue'),
       meta: { title: '管理后台' }
-    }
+    },
+    { path: '/:pathMatch(.*)*', name:'workspace-missing', component:WorkspaceMissingView, meta:{ title:'找不到页面' } }
   ]
 })
 
@@ -102,6 +106,5 @@ router.beforeEach((to, from, next) => {
   }
 })
 
-router.afterEach(() => { window.scrollTo(0, 0) })
 
 export default router

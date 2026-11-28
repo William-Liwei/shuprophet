@@ -17,3 +17,8 @@ test('invalid files are rejected before upload with a targeted recovery instruct
   assert.match((await checkDatasetCsv({ name:'big.csv', size:10*1024*1024+1 })).error, /超过/)
   assert.match((await checkDatasetCsv(file('time,value\na,3','fake.tsv'))).error, /\.csv/)
 })
+
+test('a tighter engine cap rejects before reading a file', async () => {
+  const file = { name:'oversize.csv', size:2097153, arrayBuffer() { throw new Error('must not read') } }
+  assert.match((await checkDatasetCsv(file, 2097152)).error, /超过 2 MB/)
+})

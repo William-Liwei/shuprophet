@@ -1,7 +1,7 @@
 <template>
   <template v-if="accessibleName">
     <div role="img" :aria-label="accessibleName">
-      <v-chart :option="option" autoresize class="studio-chart" aria-hidden="true" :style="{ height: `${height}px` }" />
+      <v-chart  :option="renderOption" :data-chart-motion="motionReduced ? 'reduced' : 'normal'" autoresize class="studio-chart" aria-hidden="true" :style="{ height: `${height}px` }" />
     </div>
     <details v-if="table" class="evidence-chart-table">
       <summary>查看数据表<span class="evidence-sr-only">：{{ accessibleName }}</span></summary>
@@ -14,15 +14,18 @@
       </div>
     </details>
   </template>
-  <v-chart v-else :option="option" autoresize class="studio-chart" :style="{ height: `${height}px` }" />
+  <v-chart v-else  :option="renderOption" :data-chart-motion="motionReduced ? 'reduced' : 'normal'" autoresize class="studio-chart" :style="{ height: `${height}px` }" />
 </template>
 <script setup>
-import { computed } from 'vue'
+import { computed, inject, ref } from 'vue'
+import { chartMotionOption } from '../../utils/workspacePreferences.mjs'
 import { chartEvidenceTable } from './experimentEvidence.mjs'
 const props = defineProps({
   option: { type: Object, required: true }, height: { type: Number, default: 280 },
   accessibleName: { type: String, default: '' }, axisLabel: { type: String, default: '位置' },
 })
+const motionReduced = inject('workspace-reduce-motion', ref(false))
+const renderOption = computed(() => chartMotionOption(props.option, motionReduced.value))
 const table = computed(() => props.accessibleName ? chartEvidenceTable(props.option) : null)
 </script>
 <style scoped>

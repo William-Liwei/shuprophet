@@ -59,3 +59,16 @@ test('accessible table carries all plotted values and does not replace gaps with
     { label: '0.25', values: ['0', '2'] }, { label: '1.25', values: ['未提供', '4'] }, { label: '2.25', values: ['0.12', '未提供'] },
   ])
 })
+
+test('portable provenance is accepted only when both the generation and dataset reference match', () => {
+  const generation = {
+    config: { discovery_id: 'discover-abc', dataset_id: 'd1', target: null },
+    result: { discovery: { id: 'discover-abc', config: { dataset_id: 'd1', columns: ['load', 'temp'], window: 64, stride: 32 }, train_windows: 172, holdout_windows: 43 } },
+  }
+  const portable = generationProvenance(generation, [], [])
+  assert.equal(portable.recipeConfig.stride, 32)
+  assert.equal(portable.train, 172)
+  assert.equal(portable.holdout, 43)
+  assert.equal(generationProvenance({ ...generation, config: { ...generation.config, dataset_id: 'other' } }, [], []).embedded, null)
+  assert.equal(generationProvenance({ ...generation, config: { ...generation.config, discovery_id: 'other' } }, [], []).embedded, null)
+})

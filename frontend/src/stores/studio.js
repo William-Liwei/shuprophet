@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import axios from 'axios'
 import { isZip, exportFilename, saveDownload } from '../utils/studioDownload.mjs'
 import { isJobId, jobDatasetId } from '../utils/studioLineage.mjs'
+import { basicJobQuota, exactRemovalPreview } from '../utils/experimentLifecycle.mjs'
 import { browserStore, datasetRecords, jobRecord, mergeJobs, rememberJob, refreshRememberedJobs, combineJobLists } from '../utils/studioRecords.mjs'
 
 let workspaceToken = browserStore('sessionStorage', 'studio-access-token')
@@ -14,13 +15,32 @@ api.interceptors.request.use(config => {
 
 export const useStudioStore = defineStore('studio', () => {
   const datasets = ref([]), demos = ref([]), recentJobs = ref([]), capabilities = ref(null)
-  const rememberedJobs = ref(new Map())
+  const rememberedJobs = ref(new Map()), jobQuota = ref(null), removedJobs = ref(new Set())
+  // Old history responses must never restore a successfully removed job or its pins.
+  let jobWrite = 0, jobRead = 0
+  function forgetJobs(ids) {
+    if (!ids.length) return
+    removedJobs.value = new Set([...removedJobs.value, ...ids])
+    recentJobs.value = recentJobs.value.filter(job => !removedJobs.value.has(job.id))
+    rememberedJobs.value = new Map([...rememberedJobs.value].filter(([id]) => !removedJobs.value.has(id)))
+    if (removedJobs.value.has(discoveryId.value)) discoveryId.value = ''
+    if (removedJobs.value.has(generationId.value)) generationId.value = ''
+  }
+  function acceptJobIndex(body, basic) {
+    const quota = basic && body.jobs.every(jobRecord) ? basicJobQuota(body.quota, body.jobs) : null
+    if (!quota) { jobQuota.value = null; acceptRecent(body.jobs); return }
+    const incoming = new Set(body.jobs.map(job => job.id))
+    forgetJobs(jobs.value.filter(job => !incoming.has(job.id)).map(job => job.id))
+    acceptRecent(body.jobs)
+    jobQuota.value = quota
+  }
   const jobs = computed(() => combineJobLists(recentJobs.value, rememberedJobs.value))
   function acceptRecent(rows, newlySubmitted = false) {
+    rows = rows.filter(row => !removedJobs.value.has(row?.id))
     recentJobs.value = newlySubmitted ? mergeJobs(rows, recentJobs.value) : mergeJobs(recentJobs.value, rows)
     if (rememberedJobs.value.size) rememberedJobs.value = refreshRememberedJobs(rememberedJobs.value, rows)
   }
-  function remember(row) { rememberedJobs.value = rememberJob(rememberedJobs.value, row) }
+  function remember(row) { if (!removedJobs.value.has(row?.id)) rememberedJobs.value = rememberJob(rememberedJobs.value, row) }
   const selectedId = ref(browserStore('localStorage', 'studio-dataset'))
   const discoveryId = ref(''), generationId = ref(''), error = ref('')
   const loading = ref(false), connected = ref(false), authRequired = ref(false)
@@ -34,7 +54,8 @@ export const useStudioStore = defineStore('studio', () => {
   const downloads = new Map()
   let timer = null, polling = false, refreshSeq = 0
   function clearWorkspace() {
-    workspaceEpoch.value++; refreshSeq++
+    workspaceEpoch.value++; refreshSeq++; jobWrite++
+    jobQuota.value = null; removedJobs.value = new Set()
     datasets.value = []; demos.value = []; recentJobs.value = []; rememberedJobs.value = new Map(); capabilities.value = null; downloads.clear()
     select(''); connected.value = false; loading.value = false
     browserStore('sessionStorage', 'studio-llm-conversation-v1', null)
@@ -56,7 +77,7 @@ export const useStudioStore = defineStore('studio', () => {
     discoveryId.value = ''; generationId.value = ''
   }
   async function refresh() {
-    const seq = ++refreshSeq
+    const seq = ++refreshSeq, write = jobWrite, read = ++jobRead
     loading.value = true; error.value = ''
     try {
       const [library, experiments, engines] = await Promise.all([api.get('/datasets'), api.get('/jobs'), api.get('/capabilities')])
@@ -65,10 +86,10 @@ export const useStudioStore = defineStore('studio', () => {
           !engines.data || typeof engines.data !== 'object') throw new Error('Invalid studio response')
       datasets.value = datasetRecords(library.data.datasets)
       demos.value = Array.isArray(library.data.demos) ? library.data.demos.filter(x => x && typeof x === 'object') : []
-      acceptRecent(experiments.data.jobs)
       capabilities.value = engines.data
+      if (write === jobWrite && read === jobRead) acceptJobIndex(experiments.data, engines.data.engine === 'basic')
       connected.value = true; authRequired.value = false
-      if (!selected.value && datasets.value.length) select(datasets.value[0].id)
+      if (!selected.value && (datasets.value.length || selectedId.value)) select(datasets.value[0]?.id || '')
     } catch (err) { if (seq === refreshSeq) { connected.value = false; fail(err) } }
     finally { if (seq === refreshSeq) loading.value = false }
   }
@@ -96,11 +117,46 @@ export const useStudioStore = defineStore('studio', () => {
     if (epoch === workspaceEpoch.value && datasets.value.some(row => row.id === result?.id)) select(result.id)
     return result
   }
+  async function removeUpload(id) {
+    const epoch = workspaceEpoch.value
+    const result = await action('/datasets/remove', { dataset_id: id })
+    if (epoch !== workspaceEpoch.value || result?.removed !== id) return false
+    await refresh()
+    return epoch === workspaceEpoch.value && !datasets.value.some(row => row.id === id)
+  }
+  async function previewJobRemoval(id, { signal } = {}) {
+    if (!connected.value || !jobQuota.value?.removable || !isJobId(id) || removedJobs.value.has(id)) return null
+    const preview = await action('/jobs/removal-preview', { job_id: id }, { signal, quiet: true })
+    return exactRemovalPreview(preview, id)
+  }
+  async function removeJob(id, token) {
+    if (!connected.value || !jobQuota.value?.removable || !isJobId(id) || removedJobs.value.has(id)) return false
+    const result = await action('/jobs/remove', { job_id: id, token, confirm: true }, { quiet: true })
+    if (result?.removed !== id) return false
+    jobWrite++; forgetJobs([id])
+    jobQuota.value = basicJobQuota(result.quota)
+    void refresh()
+    return true
+  }
   async function submit(kind, config) {
     const requestedDataset = selectedId.value
-    const job = jobRecord(await action(`/${kind}`, config))
+    let result
+    try { result = await action(`/${kind}`, config) }
+    catch (err) {
+      if (capabilities.value?.engine === 'basic' && err.response?.status === 429) {
+        jobQuota.value = basicJobQuota(err.response.data?.quota) ?? jobQuota.value
+      }
+      throw err
+    }
+    const job = jobRecord(result)
     if (!job) { error.value = '引擎未返回有效的实验编号。请先查看实验记录，避免重复提交。'; throw new Error(error.value) }
+    jobWrite++
     acceptRecent([job], true)
+    if (jobQuota.value) {
+      const quota = jobQuota.value
+      const used = Math.min(quota.limit, Math.max(quota.used, recentJobs.value.length))
+      jobQuota.value = { ...quota, used, remaining: quota.limit - used }
+    }
     if (requestedDataset === selectedId.value) {
       if (kind === 'discover') discoveryId.value = job.id
       else generationId.value = job.id
@@ -123,10 +179,10 @@ export const useStudioStore = defineStore('studio', () => {
   async function poll() {
     if (polling || !connected.value || !pending.value.length) return
     polling = true
-    const seq = refreshSeq
+    const seq = refreshSeq, write = jobWrite, read = ++jobRead
     try {
       const { data } = await api.get('/jobs')
-      if (seq === refreshSeq && Array.isArray(data?.jobs)) acceptRecent(data.jobs)
+      if (seq === refreshSeq && write === jobWrite && read === jobRead && Array.isArray(data?.jobs)) acceptJobIndex(data, capabilities.value?.engine === 'basic')
     } catch (err) { if (seq === refreshSeq) fail(err) } finally { polling = false }
   }
   function startPolling() { if (!timer) timer = setInterval(poll, 1800) }
@@ -141,7 +197,7 @@ export const useStudioStore = defineStore('studio', () => {
     try {
       const { data } = await api.get(`/jobs/${encodeURIComponent(id)}/export`, { responseType: 'blob' })
       const valid = await isZip(data)
-      if (epoch !== workspaceEpoch.value) return false
+      if (epoch !== workspaceEpoch.value || removedJobs.value.has(id)) return false
       if (!valid) { error.value = '引擎没有返回有效的 ZIP 数据包。请稍后重试。'; return false }
       saveDownload(data, exportFilename(id))
       return true
@@ -152,12 +208,12 @@ export const useStudioStore = defineStore('studio', () => {
     } finally { if (downloads.get(id) === request) downloads.delete(id) }
   }
   async function loadJob(id, { signal } = {}) {
-    if (!isJobId(id)) return null
+    if (!isJobId(id) || removedJobs.value.has(id)) return null
     const epoch = workspaceEpoch.value
     try {
       const { data } = await api.get(`/jobs/${encodeURIComponent(id)}`, { signal })
       const row = jobRecord(data?.job ?? data)
-      if (epoch !== workspaceEpoch.value || signal?.aborted || row?.id !== id) return null
+      if (epoch !== workspaceEpoch.value || removedJobs.value.has(id) || signal?.aborted || row?.id !== id) return null
       remember(row)
       return row
     } catch (err) {
@@ -167,7 +223,7 @@ export const useStudioStore = defineStore('studio', () => {
     }
   }
   function openJob(job) {
-    if (!jobRecord(job)) return false
+    if (!jobRecord(job) || removedJobs.value.has(job.id)) return false
     const dataset = jobDatasetId(job, jobs.value)
     if (!datasets.value.some(d => d.id === dataset)) return false
     remember(job)
@@ -178,5 +234,5 @@ export const useStudioStore = defineStore('studio', () => {
   }
   return { datasets, demos, jobs, selectedId, discoveryId, generationId, selected, discoveries, discovery,
     generations, generation, capabilities, error, loading, connected, authRequired, pending,
-    workspaceEpoch, setAccessToken, refresh, select, addDemo, upload, submit, ask, assistantContext, startPolling, stopPolling, download, loadJob, openJob }
+    workspaceEpoch, jobQuota, removedJobs, previewJobRemoval, removeJob, setAccessToken, refresh, select, addDemo, upload, removeUpload, submit, ask, assistantContext, startPolling, stopPolling, download, loadJob, openJob }
 })

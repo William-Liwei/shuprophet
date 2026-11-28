@@ -1,3 +1,4 @@
+from datetime import date, timedelta
 import io
 import json
 from pathlib import Path
@@ -7,6 +8,8 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import basic_engine as engine
+import verify_basic_export as checker
+import tempfile
 
 
 class BasicEngineTests(unittest.TestCase):
@@ -32,8 +35,50 @@ class BasicEngineTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(engine.export({'id':'gen','config':config,'result':report},sample))) as z:
             manifest=json.loads(z.read('manifest.json'))
             self.assertEqual(manifest['engine'], '鼠先知引擎-基础版')
+            self.assertEqual(manifest['method'], 'basic-resample-noise-v1')
+            self.assertIs(manifest['raw_holdout_preview_included'], False)
+            self.assertTrue(report['preview']['real'])
+            saved=json.loads(z.read('report.json'))['result']['preview']
+            self.assertNotIn('real',saved)
+            self.assertEqual(saved['synthetic'],report['preview']['synthetic'])
+            self.assertEqual(manifest['discovery']['config'], {'dataset_id':'energy', 'columns':recipe['columns'], 'window':48, 'stride':48})
+            self.assertEqual((manifest['discovery']['train_windows'], manifest['discovery']['holdout_windows']), (28, 7))
+            html=z.read('report.html').decode()
+            self.assertIn('窗口长度 / 步长', html)
+            self.assertIn('训练模式覆盖', html)
             self.assertTrue(all(engine.stamp(z.read(k))==v for k,v in manifest['sha256'].items()))
             self.assertEqual(len(z.read('synthetic.csv').splitlines()),24*48+1)
+
+    def test_verifier_rejects_corruption_and_semantically_invalid_steps(self):
+        meta, rows = engine.demos['energy']
+        engine.active['energy'] = meta
+        engine.inputs['energy'] = (meta, rows)
+        cfg,result,extra=engine.discovery(dict(dataset_id='energy',window=48,stride=48))
+        engine.jobs['origin']=({'kind':'discover','config':cfg},extra)
+        cfg,result,samples=engine.generation(dict(discovery_id='origin',count=8,seed=0))
+        payload=engine.export(dict(id='gen',config=cfg,result=result),samples)
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'experiment.zip'
+            path.write_bytes(payload)
+            self.assertEqual(checker.verify(path, expected_zip=engine.stamp(payload))['samples'],8)
+            with self.assertRaisesRegex(ValueError,'supplied digest'):
+                checker.verify(path, expected_zip='0'*64)
+            with zipfile.ZipFile(path) as archive:
+                files={name:archive.read(name) for name in archive.namelist()}
+            files['synthetic.csv']=files['synthetic.csv'].replace(b'0,1,',b'0,0,',1)
+            def write():
+                with zipfile.ZipFile(path,'w') as archive:
+                    for key,val in files.items():
+                        archive.writestr(key,val)
+            write()
+            with self.assertRaisesRegex(ValueError,'SHA-256 mismatch'):
+                checker.verify(path)
+            manifest=json.loads(files['manifest.json'])
+            manifest['sha256']['synthetic.csv']=engine.stamp(files['synthetic.csv'])
+            files['manifest.json']=engine.enc(manifest)
+            write()
+            with self.assertRaisesRegex(ValueError,'sample boundary'):
+                checker.verify(path)
 
     def test_discovery_split_and_columns_match_frontend_preflight(self):
         for n in (24,36,120):
@@ -61,6 +106,116 @@ class BasicEngineTests(unittest.TestCase):
         self.assertEqual(data[-1],[42,43])
         with self.assertRaisesRegex(ValueError,'数值列完整'):
             engine.parse_upload('multipart/form-data; boundary=bounded',form(rows.replace('3,4,5','3,,5',1)))
+
+    def test_csv_chronology_and_portable_split(self):
+        def upload(text):
+            csv_bytes = text.encode()
+            head = b'--test\r\nContent-Disposition: form-data; name="file"; filename="series.csv"\r\n\r\n'
+            return engine.parse_upload('multipart/form-data; boundary=test', head+csv_bytes+b'\r\n--test--\r\n')
+        dates = [(date(2025, 1, 1) + timedelta(days=i)).isoformat() for i in range(40)]
+        def csv_for(times):
+            return 'timestamp,x\n'+''.join(f'{t},{i}\n' for i,t in enumerate(times))
+        valid, rows = upload(csv_for(dates))
+        self.assertEqual(valid['time_order'], 'ascending')
+        self.assertEqual(valid['source_csv_sha256'], engine.stamp(csv_for(dates).encode()))
+        numeric, _ = upload('x\n'+''.join(f'{i}\n' for i in range(40)))
+        self.assertEqual(numeric['time_order'], 'absent')
+        self.assertEqual(valid['source_sha256'], numeric['source_sha256'])
+        self.assertNotEqual(valid['source_csv_sha256'], numeric['source_csv_sha256'])
+        for times in (dates[::-1], dates[:10]+dates[10:15][::-1]+dates[15:], dates[:1]+dates[:-1]):
+            with self.assertRaisesRegex(ValueError, '严格递增'):
+                upload(csv_for(times))
+        unverified, _ = upload(csv_for(['not a date', *dates[1:]]))
+        self.assertEqual(unverified['time_order'], 'unverified')
+        self.assertIn(engine.ROW_ORDER_WARNING, unverified['warnings'])
+        for meta in (valid, numeric):
+            key = meta['id']
+            engine.active[key] = meta
+            engine.inputs[key] = (meta, rows)
+            recipe, result, extra = engine.discovery(dict(dataset_id=key, window=8, stride=8))
+            split = dict(order=meta['time_order'], train_rows=32, holdout_rows=8)
+            self.assertEqual(result['split'], split)
+            self.assertEqual(extra[1][0][0], [32.0])
+            engine.jobs['find'] = ({'kind':'discover','config':recipe}, extra)
+            cfg, report, generated = engine.generation(dict(discovery_id='find', count=8, seed=11))
+            self.assertEqual(report['split'], split)
+            self.assertEqual(engine.ROW_ORDER_WARNING in report['evaluation']['warnings'], meta is numeric)
+            with zipfile.ZipFile(io.BytesIO(engine.export(dict(id='gen',config=cfg,result=report),generated))) as z:
+                manifest=json.loads(z.read('manifest.json'))
+                self.assertEqual(manifest['split'], split)
+                self.assertEqual(manifest['source_csv_sha256'], meta['source_csv_sha256'])
+
+    def test_report_escapes_column_names_and_canonicalizes_defaults(self):
+        rows=[[i] for i in range(40)]
+        label='<script>alert("test")</script>'
+        meta=engine.profile('csv','Example',[label],rows,'upload')
+        engine.active['csv']=meta
+        engine.inputs['csv']=(meta,rows)
+        recipe,result,extra=engine.discovery(dict(dataset_id='csv',window=8,stride=8))
+        engine.jobs['find']=({'kind':'discover','config':recipe},extra)
+        config,report,samples=engine.generation(dict(discovery_id='find',count=8,seed=0))
+        self.assertEqual(config['strength'], .08)
+        self.assertIsNone(config['target'])
+        with zipfile.ZipFile(io.BytesIO(engine.export(dict(id='gen',config=config,result=report),samples))) as archive:
+            html=archive.read('report.html').decode()
+            self.assertNotIn('<script>',html)
+            self.assertIn('&lt;script&gt;',html)
+
+    def test_cadence_does_not_mask_gaps_or_guess_numeric_units(self):
+        _,regular=engine.inspect_time_order(['2025-02-01T10:00:00Z','2025-02-01T10:00:01Z','2025-02-01T10:00:02Z'])
+        self.assertEqual(regular,dict(status='regular',unit='seconds',intervals=2,typical='1',outside_typical=0))
+        _,gaps=engine.inspect_time_order(['0','10','20','40','50'])
+        self.assertEqual(gaps,dict(status='irregular',unit='time_column_units',intervals=4,typical='10',outside_typical=1))
+        _,changing=engine.inspect_time_order(['0','10','80','1200'])
+        self.assertIsNone(changing['typical'])
+        self.assertIsNone(changing['outside_typical'])
+        _,exact=engine.inspect_time_order(['100000000000000000000000.000000000001','100000000000000000000000.000000000002'])
+        self.assertEqual(exact['typical'],'0.000000000001')
+
+    def test_exact_csv_is_reused_at_limit_and_only_unused_uploads_can_be_removed(self):
+        initial,payload=engine.demos['energy']
+        engine.active['energy']=initial
+        engine.inputs['energy']=(initial,payload)
+        for i in range(engine.UPLOAD_RULES['max_datasets']):
+            raw=('value\n'+''.join(f'{j+i}\n' for j in range(40))).encode()
+            meta,rows=engine.parse_csv_bytes(raw,f'file-{i}.csv')
+            kept=engine.retain_upload(meta,rows)
+            self.assertIs(kept['duplicate'],False)
+            if i==0:key=kept['id'];original=raw
+        repeat=engine.retain_upload(*engine.parse_csv_bytes(original,'renamed.csv'))
+        self.assertEqual(repeat['id'],key)
+        self.assertIs(repeat['duplicate'],True)
+        self.assertEqual(repeat['name'],'file-0.csv')
+        self.assertIsNone(engine.retain_upload(*engine.parse_csv_bytes(original.replace(b'\n',b'\r\n'),'lineend.csv')))
+        self.assertEqual(engine.discard_unused_upload('energy'),'missing')
+        engine.jobs['source']=({'config':{'dataset_id':key}},None)
+        self.assertEqual(engine.discard_unused_upload(key),'in_use')
+        engine.jobs.clear()
+        self.assertEqual(engine.discard_unused_upload(key),'removed')
+        self.assertNotIn(key,engine.inputs)
+        self.assertIsNotNone(engine.retain_upload(*engine.parse_csv_bytes(original,'new.csv')))
+
+    def test_csv_diagnostics_report_coordinates_without_echoing_cells(self):
+        base=('time,value\n'+''.join(f'{i},{i+1}\n' for i in range(40)))
+        cases=(
+            (base.replace('3,4\n','3,private sentinel\n'),r'第 5 行、第 2 列'),
+            (base.replace('3,4\n','3,4,9\n'),r'第 5 行有 3 列；表头有 2 列'),
+            (base.replace('3,4\n','3,Infinity\n'),r'第 5 行、第 2 列须为'),
+            (base.replace('3,4\n','3,"private sentinel\n'),r'第 5 行的引号'),
+            ('value, VALUE \n'+base.split('\n',1)[1],r'第 1 和第 2 列重复'),
+        )
+        for source,pattern in cases:
+            with self.assertRaisesRegex(ValueError,pattern) as observed:
+                engine.parse_csv_bytes(source.encode(),'upload.csv')
+            self.assertNotIn('private sentinel',str(observed.exception))
+
+    def test_time_parser_handles_offsets_without_guessing_naive_timezone(self):
+        self.assertEqual(engine.check_time_order(['2025-02-01T10:00:00+02:00', '2025-02-01T09:00:00Z']), 'ascending')
+        with self.assertRaisesRegex(ValueError, '严格递增'):
+            engine.check_time_order(['2025-02-01T10:00:00+02:00', '2025-02-01T08:00:00Z'])
+        self.assertEqual(engine.check_time_order(['2025-02-01T10:00:00', '2025-02-01T11:00:00Z']), 'unverified')
+        self.assertEqual(engine.check_time_order(['1000000000000000001', '1000000000000000002']), 'ascending')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -2,6 +2,8 @@
   <div class="s-page"><div class="s-page-heading"><div><p class="s-eyebrow">01 / DISCOVER</p><h1>你的数据，藏着哪些模式？</h1><p>从代表曲线、样本分布与模式差异，理解每一段时间序列。</p></div><span class="s-engine-label"><span class="s-dot"></span> 鼠先知引擎</span></div>
     <div v-if="!studio.selected" class="s-panel s-empty"><el-icon><Aim /></el-icon><h3>先选择一份数据</h3><p>内置能源与工业场景示例，也支持上传你自己的 CSV。</p><RouterLink to="/datasets" class="s-button primary">前往数据集 →</RouterLink></div>
     <template v-else>
+    <p v-if="['absent', 'unverified'].includes(studio.selected.time_order)" class="s-info-note">训练和留出按 CSV 原始行序切分；未验证时间先后。</p>
+    <p v-if="studio.selected.cadence?.status === 'irregular'" class="s-info-note">采样间隔不均匀。窗口按原始步数构建，不会自动补点或重采样。</p>
     <form class="s-panel s-control-bar" aria-describedby="discovery-config-note" @submit.prevent="run">
       <label class="s-field s-grow">数据集<select :value="studio.selectedId" @change="studio.select($event.target.value)"><option v-for="d in studio.datasets" :key="d.id" :value="d.id">{{ d.name }}</option></select></label>
       <label class="s-field">窗口长度<input v-model.number="windowSize" type="number" min="8" :max="Math.max(8, windowLimit)" step="1" required /></label>
