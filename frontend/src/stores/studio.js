@@ -97,10 +97,18 @@ export const useStudioStore = defineStore('studio', () => {
     }
     return job
   }
-  async function ask(message, history = []) {
-    return action('/assistant', { message, history, dataset_id: selected.value?.id,
-      discovery_id: discovery.value?.status === 'completed' ? discovery.value.id : undefined,
-      generation_id: generation.value?.status === 'completed' ? generation.value.id : undefined }, { timeout: 60000 })
+  function assistantContext() {
+    const selectedDiscovery = discovery.value?.status === 'completed' ? discovery.value : null
+    const selectedGeneration = generation.value?.status === 'completed' ? generation.value : null
+    const linkedGeneration = !selectedDiscovery || selectedGeneration?.config.discovery_id === selectedDiscovery.id ? selectedGeneration : null
+    return {
+      dataset_id: selected.value?.id,
+      discovery_id: selectedDiscovery?.id ?? linkedGeneration?.config.discovery_id,
+      generation_id: linkedGeneration?.id
+    }
+  }
+  async function ask(message, history = [], context = assistantContext()) {
+    return action('/assistant', { message, history, ...context }, { timeout: 60000 })
   }
   async function poll() {
     if (polling || !connected.value || !pending.value.length) return
@@ -132,5 +140,5 @@ export const useStudioStore = defineStore('studio', () => {
   }
   return { datasets, demos, jobs, selectedId, discoveryId, generationId, selected, discoveries, discovery,
     generations, generation, capabilities, error, loading, connected, authRequired, pending,
-    workspaceEpoch, setAccessToken, refresh, select, addDemo, upload, submit, ask, startPolling, stopPolling, download, openJob }
+    workspaceEpoch, setAccessToken, refresh, select, addDemo, upload, submit, ask, assistantContext, startPolling, stopPolling, download, openJob }
 })
