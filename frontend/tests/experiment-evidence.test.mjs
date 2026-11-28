@@ -1,0 +1,22 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { measure, displayCount, previewWindows, channelOf, columnsOf, compareChannel, coverageComparison, histogramChannel, relativeGain } from '../src/components/studio/experimentEvidence.mjs'
+test('metric distinguishes valid zero from absent, corrupt, or out-of-range values', () => {
+  for (const value of [null, undefined, '0', '', NaN, Infinity, -2, false, {}, 1.1]) assert.equal(measure(value, String, 0, 1), '未提供')
+  assert.equal(measure(0, String, 0, 1), '0')
+  assert.equal(displayCount(0, String), '0')
+  assert.equal(displayCount(2.5, String), '未提供')
+  assert.match(relativeGain({ trtr_mae: 0, augmentation_gain_percent: null }), /基线误差为零/)
+  assert.equal(relativeGain({ trtr_mae: 3, augmentation_gain_percent: null }), '未提供相对变化')
+  assert.match(relativeGain({ augmentation_gain_percent: 0 }), /未观察到误差变化/)
+})
+test('malformed curves and empty coverage do not synthesize zeros or shift channel alignment', () => {
+  const cols = columnsOf({ columns: [null, 'wind'] })
+  assert.equal(channelOf(cols, 0), 1)
+  assert.deepEqual(compareChannel({ real: [[0, 0], [8, NaN]], synthetic: [[0, 1], [0, 2]] }, 1)?.real, [0, null])
+  assert.equal(compareChannel({ real: [[0]], synthetic: [] }, 0), null)
+  assert.equal(histogramChannel([{ centers: [0, 1], real: [0, 1], synthetic: [1] }], 0), null)
+  assert.equal(coverageComparison({ train_counts: [5, 2], holdout_counts: [0, 0], synthetic_counts: [0, 1] }), null)
+  assert.deepEqual(coverageComparison({ train_counts: [5, 2], holdout_counts: [0, 4], synthetic_counts: [9, 3] })?.real, [0, 100])
+  assert.deepEqual(previewWindows({ real: [null], synthetic: [null, [[0, 0]]] }, 1), { holdout: undefined, synth: [{ index: 1, data: [0] }] })
+})
