@@ -6,6 +6,8 @@
 
 <https://william-liwei.github.io/shuprophet/>
 
+[夜间工作台与项目页更新索引](CHANGELOG-OVERNIGHT-2026-11-29.md)
+
 [本轮更新记录](CHANGELOG-2026-11-29.md)
 
 产品介绍、科研资料及可切换的时序样例。
@@ -37,6 +39,10 @@ python scripts/start_local.py
 
 打开 **http://127.0.0.1:8080**。未安装私有后端时，启动脚本会选择仓库内的**鼠先知引擎-基础版**，不需要私有源码、模型权重或 LLM 密钥。可使用能源和设备合成示例，也可在本地导入含数值列的 CSV。云端试玩仅使用内置合成数据；需要测试自己的 CSV 时，请在本机运行。
 
+导入后可在「数据集 → 按变量导出 CSV 副本」先选列，再审阅实际表头、行数和示例记录。副本默认去掉原列名，不带原时间戳或文件名，不修改来源与实验；保留下来的数值仍可能敏感，不能把改名或删列当作匿名化。
+
+排查本机启动时，可先运行 `python scripts/start_local.py --check --skip-setup`，它只检查将使用的引擎、已有构建和端口，不安装或启动。如果默认端口被占用，可运行 `python scripts/start_local.py --basic --skip-setup --port 0`，按终端给出的实际地址打开。已有私有后端时，`--basic` 可以显式使用内置基础版；仍只监听本机。
+
 只改公开前端时：
 
 ```bash
@@ -60,6 +66,19 @@ npm run dev
 
 - **自部署与私有引擎：** 文档见[部署与访问配置](docs/DEPLOYMENT.md)、[公开 API 契约](docs/API.md)和[后端源码边界](BACKEND_NOTICE.md)。有私有后端的项目所有者可用 `python scripts/package_private.py` 生成私有交付包，在 Linux 服务器解压后运行 `python3 scripts/deploy.py`。不要将私有包发布到公开 Release；模型密钥仅保留在服务器。
 - **问题与贡献：** 欢迎对公开前端、基础版、文档或实验流程提交 Issue 和 Pull Request。反馈实验问题时，请优先用内置合成示例复现，附实验编号、配方和预期结果；不要把真实数据、访问令牌或私有源码附在公开 Issue 中。
+
+
+### 批量离线复跑已经导出的 Basic 实验
+
+在鼠先知引擎-基础版目录中运行（Python 3.11+）：
+
+```bash
+python3 scripts/replay_basic_batch.py 实验甲.zip 实验乙.zip \
+  --source-csv 原始样本.csv --format html --output 本地复跑核对.html
+```
+
+每次最多 16 份 ZIP；有多个原始 CSV 时可重复指定 `--source-csv`，基于原始字节 SHA-256 匹配，文件名或数值相同不能代替。脚本实际运行已核验的本机基础版配方，区别「未通过归档核验」「缺少准确原始文件」「已复跑但有差异」和「复现」。可用 `--format json` 获得聚合结果；HTML 双击在离线浏览器查看。结果按命令指定的归档顺序编号。输出不带文件路径或原始观测，但来源指纹和技术摘要仍应审核后分享。输出文件不能覆盖已有文件；部分未匹配时退出状态为 2，原始文件不变。
+
 
 ## 许可
 

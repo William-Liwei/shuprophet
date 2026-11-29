@@ -42,7 +42,7 @@ test('real local import preserves identity, explains quota, and removes only con
       p.on('pageerror',e=>failures.push(e.message))
       p.setDefaultTimeout(10000)
       await p.goto(base+'/datasets')
-      const input=p.locator('input[type=file]')
+      const input=p.getByLabel('选择要导入的 CSV 文件')
       const upload=(name,offset=0)=>input.setInputFiles({name,mimeType:'text/csv',buffer:Buffer.from(
         'values\n'+Array.from({length:40},(_,i)=>String(i+offset)+'\n').join(''))})
       const library=async()=>await (await p.request.get(base+'/api/studio/datasets')).json()
@@ -51,7 +51,11 @@ test('real local import preserves identity, explains quota, and removes only con
       await p.getByText(/本机已上传 1 \/ 24/).waitFor()
       const original=(await library()).datasets[0]
       await upload('same-content-other-name.csv')
-      await p.getByText(/已复用相同文件「original.csv」/).waitFor()
+      const repeat=p.getByRole('dialog',{name:'核对 CSV 导入'})
+      await repeat.getByText('字节完全一致',{exact:true}).waitFor()
+      assert.equal(await repeat.getByRole('button',{name:'作为新文件保留'}).count(),0)
+      await repeat.getByRole('button',{name:'打开已有记录'}).click()
+      await p.getByText('已打开已有记录，没有导入新文件。',{exact:true}).waitFor()
       assert.equal((await library()).datasets[0].id, original.id)
       await upload('other.csv',5)
       await p.getByText(/本机已上传 2 \/ 24/).waitFor()

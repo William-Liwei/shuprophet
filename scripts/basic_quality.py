@@ -82,8 +82,10 @@ def temporal_evidence(holdout, generated, num_columns, size):
     if divergence:result['spectral_js_distance']=round(mean(divergence),6)
     return result
 
+def normalized_window(w):
+    return tuple(tuple(round(v,4) for v in p) for p in w)
+
+
 def exact_duplicate_rate(training,generated):
-    def normalized(w):
-        return tuple(tuple(round(v,4) for v in p) for p in w)
-    signatures={normalized(w) for w in training}
-    return sum(normalized(w) in signatures for w in generated)/len(generated)
+    signatures={normalized_window(w) for w in training}
+    return sum(normalized_window(w) in signatures for w in generated)/len(generated)

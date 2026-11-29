@@ -9,8 +9,8 @@
   <meta property="og:image" content="https://william-liwei.github.io/shuprophet/shuprophet-logo.png">
   <title>鼠先知 ShuProphet | 看见时序的盲区</title>
   <link rel="icon" type="image/png" href="./shuprophet-logo.png">
-  <link rel="stylesheet" href="./shuprophet.css?v=78aeb143">
-  <script src="./shuprophet-language.js?v=78aeb143" defer></script><script src="./shuprophet-demo.js?v=78aeb143" defer></script><script src="./shuprophet.js?v=78aeb143" defer></script><script src="./shuprophet-csv.js?v=78aeb143" defer></script><script src="./shuprophet-print.js?v=78aeb143" defer></script>
+  <link rel="stylesheet" href="./shuprophet.css?v=50d79d25">
+  <script src="./shuprophet-language.js?v=50d79d25" defer></script><script src="./shuprophet-demo.js?v=50d79d25" defer></script><script src="./shuprophet-alarm.js?v=50d79d25" defer></script><script src="./shuprophet.js?v=50d79d25" defer></script><script src="./shuprophet-csv.js?v=50d79d25" defer></script><script src="./shuprophet-print.js?v=50d79d25" defer></script><script src="./shuprophet-journeys.js?v=50d79d25" defer></script>
 </head>
 <body>
 <a class="skip" href="#main"><span data-copy="skip">跳到主要内容</span></a>
@@ -27,7 +27,7 @@
 <main id="main" tabindex="-1">
   <section class="hero" id="top" aria-labelledby="hero-title">
     <div class="hero-visual" aria-hidden="true">
-      <img src="./shuprophet-signal.svg?v=78aeb143" width="1000" height="720" alt="" fetchpriority="high">
+      <img src="./shuprophet-signal.svg?v=50d79d25" width="1000" height="720" alt="" fetchpriority="high">
       <div class="hero-veil"></div>
     </div>
     <div class="wrap hero-inner">
@@ -47,7 +47,7 @@
   <section class="wrap section story" id="product" aria-labelledby="product-title">
     <div class="section-intro">
       <div><p class="eyebrow"><span class="section-index">01</span> <span data-copy="product-kicker">产品工作流</span></p><h2 id="product-title"><span data-copy="product-first">从数据缺口，</span><br><span data-copy="product-second">到一份可复核的实验。</span></h2></div>
-      <p><span data-copy="product-description">先找出可能缺失的模式，再决定怎么补。每次发现、生成和评估都保留来源与配置，让团队能在同一套证据上做决定。</span></p>
+      <p><span data-copy="product-description">先找出可能缺失的模式，再决定怎么补。每次发现、生成和评估都保留来源与配置，让团队能在同一套证据上做决定。</span><br><a class="journey-shortcut" href="#journeys" data-copy="journey-shortcut">按任务挑一个起点 ↓</a></p>
     </div>
     <ol class="stages">
       <li><span class="step"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 17h18M3 11l4 2 4-6 5 6 5-4M3 21V3"/></svg>01</span><h3><span data-copy="discover-title">发现结构</span></h3><p><span data-copy="discover-description">按窗口观察代表曲线和模式占比，找出值得复查的低覆盖工况。</span></p></li>
@@ -55,12 +55,70 @@
       <li><span class="step"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 20h18M5 16v-5m5 5V6m5 10v-8m5 8V4"/></svg>03</span><h3><span data-copy="evaluate-title">留出对照</span></h3><p><span data-copy="evaluate-description">在不参与生成的留出数据上查看分布差异和模式覆盖，再决定是否继续下游测试。</span></p></li>
       <li><span class="step"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-5"/></svg>04</span><h3><span data-copy="handoff-title">交付复核</span></h3><p><span data-copy="handoff-description">将合成 CSV、HTML／JSON 报告和校验清单打包，便于他人独立复查。</span></p></li>
     </ol>
+    <section class="journeys" id="journeys" aria-labelledby="journey-title">
+      <div class="journey-lead">
+        <div><p class="eyebrow" data-copy="journey-kicker">按任务开始 / FIELD GUIDE</p>
+          <h3 id="journey-title" tabindex="-1" data-copy="journey-title">想解决什么，就从那里开始。</h3>
+        </div>
+        <p data-copy="journey-intro">选一个目标，直接跳到合适的演示或本机步骤。每一条路径都说明要看什么证据，以及它不能证明什么。</p>
+      </div>
+      <div class="journey-cards">
+        <details class="journey-card" id="journey-coverage" data-journey="coverage" open>
+          <summary><span class="journey-index" aria-hidden="true">A</span><span><strong data-copy="journey-coverage-title">检查少见工况</strong><small data-copy="journey-coverage-short">从结构发现开始</small></span></summary>
+          <div class="journey-body">
+            <p class="journey-fit" data-copy="journey-coverage-fit">适合：有设备时序，想找代表曲线并排查组别样本是否充足。</p>
+            <p class="journey-limit" data-copy="journey-coverage-limit">不能据此给工况自动贴故障标签；模式占比也不是故障率。</p>
+            <ol class="journey-steps">
+              <li data-copy="journey-coverage-step1">打开设备振动样例的结构发现，核对图上只显示一个低起点组窗口，组数统计则来自全部训练窗口。</li>
+              <li data-copy="journey-coverage-step2">自己的数据先核对时间顺序与采样间隔，再在本机“结构发现”保留来源指纹、窗口长度和步长。</li>
+              <li data-copy="journey-coverage-step3">记录希望检查的工况、训练组数量，以及独立留出中是否确有对应样本；支撑不足就保留“未知”。</li>
+            </ol>
+            <div class="journey-actions">
+              <a class="journey-link" href="#workflow" data-journey-view="demo=equipment&amp;signal=vibration&amp;phase=discover"><span data-copy="journey-coverage-link">看设备振动的结构发现</span><span aria-hidden="true">↗</span></a>
+              <button type="button" class="journey-export" hidden><span data-copy="journey-download">下载空白验收清单</span></button>
+            </div>
+          </div>
+        </details>
+        <details class="journey-card" id="journey-csv" data-journey="csv">
+          <summary><span class="journey-index" aria-hidden="true">B</span><span><strong data-copy="journey-csv-title">用自己的 CSV 实验</strong><small data-copy="journey-csv-short">从本机预检开始</small></span></summary>
+          <div class="journey-body">
+            <p class="journey-fit" data-copy="journey-csv-fit">适合：已有一份小型数值时序文件，希望本机试跑，不把原文件传到项目主页。</p>
+            <p class="journey-limit" data-copy="journey-csv-limit">预检只确认格式和估算窗口，不代表导入完成，也不证明数据质量。</p>
+            <ol class="journey-steps">
+              <li data-copy="journey-csv-step1">在网页选择 CSV 或合成练习文件，检查时间顺序、数值字段和训练／留出窗口估算。</li>
+              <li data-copy="journey-csv-step2">在本机基础版工作台打开“数据集”，主动导入同一文件，核对列名、行数和来源指纹。</li>
+              <li data-copy="journey-csv-step3">用能产生有效留出的配方运行“结构发现”；若不满足训练或留出要求，先调整窗口再生成。</li>
+            </ol>
+            <div class="journey-actions">
+              <a class="journey-link" href="#start" data-journey-panel="csv-preflight"><span data-copy="journey-csv-link">打开 CSV 预检与启动步骤</span><span aria-hidden="true">↗</span></a>
+              <button type="button" class="journey-export" hidden><span data-copy="journey-download">下载空白验收清单</span></button>
+            </div>
+          </div>
+        </details>
+        <details class="journey-card" id="journey-audit" data-journey="audit">
+          <summary><span class="journey-index" aria-hidden="true">C</span><span><strong data-copy="journey-audit-title">让同事复核结果</strong><small data-copy="journey-audit-short">从留出证据开始</small></span></summary>
+          <div class="journey-body">
+            <p class="journey-fit" data-copy="journey-audit-fit">适合：想交付可核对的来源、配置、留出表现和归档文件，而不只发一张图。</p>
+            <p class="journey-limit" data-copy="journey-audit-limit">相似曲线不证明下游增益，合成样本也不自动匿名；分享前检查内容。</p>
+            <ol class="journey-steps">
+              <li data-copy="journey-audit-step1">打开能源负载留出配方，区分单条曲线对照与两个变量、全部窗口的批次统计。</li>
+              <li data-copy="journey-audit-step2">在本机“质量评估”核对独立留出的支持量、来源和随机种子，再下载同一次实验的完整数据包。</li>
+              <li data-copy="journey-audit-step3">解压后用 report.html 阅读结果，对照 manifest.json 中的来源、实验参数和内容校验值；记录限制与是否允许转交。</li>
+            </ol>
+            <div class="journey-actions">
+              <a class="journey-link" href="#workflow" data-journey-view="demo=energy&amp;signal=load&amp;phase=evaluate" data-journey-panel="proof"><span data-copy="journey-audit-link">看能源负载的留出配方</span><span aria-hidden="true">↗</span></a>
+              <button type="button" class="journey-export" hidden><span data-copy="journey-download">下载空白验收清单</span></button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
   </section>
 
   <section class="lab section" id="workflow" aria-labelledby="lab-title">
     <div class="wrap lab-wrap">
       <div class="lab-intro">
-        <p class="eyebrow"><span class="section-index">02</span> <span data-copy="lab-kicker">交互样例</span></p><h2 id="lab-title"><span data-copy="lab-first">拿一段信号，</span><br><span data-copy="lab-second">走完一轮。</span></h2>
+        <p class="eyebrow"><span class="section-index">02</span> <span data-copy="lab-kicker">交互样例</span></p><h2 id="lab-title" tabindex="-1"><span data-copy="lab-first">拿一段信号，</span><br><span data-copy="lab-second">走完一轮。</span></h2>
         <p><span data-copy="lab-description">切换能源或设备样例的两种信号，比较结构发现、生成和留出窗口。同一变量在各阶段使用相同的纵轴。</span></p>
         <div class="switch" role="group" aria-label="样例实验阶段" data-copy-aria="phase-group">
           <button type="button" data-phase="discover" aria-pressed="false"><span class="phase-number" aria-hidden="true">01</span><span data-copy="phase-discover">结构发现</span><span class="phase-arrow" aria-hidden="true"><svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></button>
@@ -86,10 +144,50 @@
             <rect x="36" y="12" width="540" height="198" fill="url(#grid)"/>
             <g id="ticks" fill="#a2b1d1" font-size="12"></g>
             <path id="area" fill="url(#fill)"/><path id="series-a" class="a"/><path id="series-b" class="b"/>
+            <g id="alarm-track" aria-hidden="true" visibility="hidden">
+              <line x1="36" x2="576" stroke="#ffcf8e" stroke-width="1.5" stroke-dasharray="7 5"/>
+            </g>
+            <g id="point-track" aria-hidden="true" visibility="hidden">
+              <line x1="36" x2="36" y1="12" y2="210" stroke="#d9e2f5" stroke-width="1" stroke-dasharray="4 4"/>
+              <circle r="4.5" fill="#a9a1ff" stroke="#11192b" stroke-width="2"/>
+              <circle r="4.5" fill="#52e0bc" stroke="#11192b" stroke-width="2"/>
+            </g>
             <path d="M36 210h540" stroke="#586b96"/><text x="36" y="230" fill="#a2b1d1" font-size="12">01</text><text x="576" y="230" text-anchor="end" fill="#a2b1d1" font-size="12">48</text>
           </svg>
           <figcaption><span><i></i><span id="legend-a">留出窗口</span></span><span id="legend-extra"><i></i><span id="legend-b">生成窗口</span></span><span class="chart-step" id="point-count">48 步样例</span></figcaption>
         </figure>
+        <details id="point-inspector" class="point-inspector" hidden>
+          <summary id="point-summary">检查单个采样点</summary>
+          <div class="point-inner">
+            <label for="point-slider"><span id="point-slider-label">采样步</span><input type="range" id="point-slider" min="1" max="48" value="1"></label>
+            <div class="point-results"><output id="point-readout" for="point-slider"></output>
+              <button id="point-largest" type="button" class="csv-link" hidden>跳到差值最大点</button>
+            </div>
+            <p id="point-explanation"></p>
+          </div>
+        </details>
+        <details class="alarm-lab" id="alarm-lab" hidden>
+          <summary><span data-copy="alarm-title">实测一条告警规则</span></summary>
+          <div class="alarm-inner">
+            <p data-copy="alarm-intro">对同一变量的首个留出窗口与首个生成窗口运行相同规则，看看哪些连续越界会触发告警。</p>
+            <p id="alarm-context"></p>
+            <div class="alarm-inputs">
+              <label><span data-copy="alarm-direction">触发方向</span><select id="alarm-direction">
+                <option value="above" data-copy="alarm-above">达到或高于</option>
+                <option value="below" data-copy="alarm-below">达到或低于</option>
+              </select></label>
+              <label><span data-copy="alarm-threshold">阈值</span> <span id="alarm-unit"></span><input id="alarm-threshold" type="number" inputmode="decimal" step="any" required aria-describedby="alarm-context alarm-error"></label>
+              <label><span data-copy="alarm-duration">连续采样数</span><input id="alarm-duration" type="number" inputmode="numeric" min="1" max="48" value="3" required aria-describedby="alarm-error"></label>
+            </div>
+            <p id="alarm-error" role="status" hidden></p>
+            <div id="alarm-results">
+              <div class="alarm-cards" id="alarm-cards"></div>
+              <output id="alarm-update" class="alarm-sr" for="alarm-direction alarm-threshold alarm-duration" aria-live="polite"></output>
+              <p class="alarm-note" data-copy="alarm-meaning">每段列出连续越界的起止步和首次满足规则的触发步。两个窗口来自不同片段，不是同一时刻；结果不是准确率、误报率或现场阈值建议。</p>
+              <button type="button" class="csv-link" id="alarm-export"><span data-copy="alarm-export">下载规则与触发清单</span></button>
+            </div>
+          </div>
+        </details>
         <p class="chart-scope" id="chart-scope">图中只展示一个变量的窗口曲线。</p>
         <div class="metric-block">
           <p class="metric" id="metric" aria-live="polite">28 个训练窗口 · 7 个留出窗口 · 64 个生成候选</p>
@@ -140,7 +238,7 @@
             </section>
           </div>
         </details>
-        <noscript><p class="provenance"><span data-copy="no-js">启用 JavaScript 可浏览样例曲线。</span></p></noscript>
+        <noscript><p class="provenance"><span data-copy="no-js">启用 JavaScript 可浏览样例曲线和告警演练。规则示例：连续 3 个采样值达到阈值时，在第 3 步触发；两段样例不是同一时刻，不能据此推断现场准确率。</span></p></noscript>
       </div>
     </div>
   </section>
@@ -176,8 +274,12 @@
         <div><span><span data-copy="quickstart">快速启动</span></span><button type="button" id="copy" hidden><span data-copy="quick-copy">复制命令</span></button></div>
         <pre id="commands">git clone https://github.com/William-Liwei/shuprophet.git
 cd shuprophet
-python scripts/start_local.py</pre>
-        <p><span data-copy="quick-open">启动后在本机打开</span> <code>127.0.0.1:8080</code></p><span id="copy-status" role="status"></span>
+python scripts/start_local.py --basic --port 0</pre>
+        <p><span data-copy="journey-printed">启动后打开终端实际打印的本机地址。首次构建会联网下载依赖。</span></p>
+        <details class="prebuilt-start"><summary data-copy="journey-prebuilt">已有前端构建？免重复安装</summary>
+          <p data-copy="journey-prebuilt-note">在解压后的项目目录执行；若没有附带构建，则用上面的首次启动命令。</p>
+          <pre id="commands-prebuilt">python scripts/start_local.py --skip-setup --basic --port 0</pre>
+        </details><span id="copy-status" role="status"></span>
       </div>
       <details class="csv-preflight" id="csv-preflight" hidden>
         <summary><span data-copy="csv-title">先在浏览器检查 CSV 格式</span></summary>

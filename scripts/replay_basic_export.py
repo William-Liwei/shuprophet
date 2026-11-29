@@ -11,6 +11,11 @@ from verify_basic_export import digest, inspect_export
 
 def replay(path, source_csv=None, expected_zip=None):
     _, manifest, report = inspect_export(path, expected_zip=expected_zip)
+    return replay_verified(manifest, report, source_csv)
+
+
+def replay_verified(manifest, report, source_csv=None):
+    """Given a successful inspect_export result, run only the local compiled recipe."""
     arch_id = manifest['config']['dataset_id']
     is_csv = 'source_csv_sha256' in manifest
     if is_csv:
@@ -20,7 +25,10 @@ def replay(path, source_csv=None, expected_zip=None):
             raw = file.read(engine.UPLOAD_RULES['max_file_bytes']+1)
         if len(raw)>engine.UPLOAD_RULES['max_file_bytes'] or digest(raw)!=manifest['source_csv_sha256']:
             raise ValueError('CSV 字节指纹不匹配；不使用内容相近的文件代替。')
-        meta,rows=engine.parse_csv_bytes(raw,Path(source_csv).name)
+        schema=manifest.get('source_schema')
+        meta,rows=engine.parse_csv_bytes(raw,Path(source_csv).name,time_column=schema['time_column'] if schema else None)
+        if meta.get('source_schema')!=schema:
+            raise ValueError('CSV 原始时间列与归档证据不匹配。')
     else:
         if source_csv is not None:
             raise ValueError('内置样例实验不需要原始 CSV。')
@@ -57,6 +65,30 @@ def replay(path, source_csv=None, expected_zip=None):
         raise ValueError('归档缺少质量指标对象。')
     measured=result['evaluation']
     changed=sorted(key for key in (set(measured)|set(saved))-{'warnings'} if key not in saved or key not in measured or measured[key]!=saved[key])
+    if 'forecast_probe' in report['result'] and report['result']['forecast_probe'] != result.get('forecast_probe'):
+        changed.append('forecast_probe')
+    if 'paired_correlation' in report['result'] and report['result']['paired_correlation'] != result.get('paired_correlation'):
+        changed.append('paired_correlation')
+    if 'window_phases' in report['result'] and report['result']['window_phases'] != result.get('window_phases'):
+        changed.append('window_phases')
+    if 'tail_runs' in report['result'] and report['result']['tail_runs'] != result.get('tail_runs'):
+        changed.append('tail_runs')
+    if 'near_copy' in report['result'] and report['result']['near_copy'] != result.get('near_copy'):
+        changed.append('near_copy')
+    if 'window_increments' in report['result'] and report['result']['window_increments'] != result.get('window_increments'):
+        changed.append('window_increments')
+    if 'joint_states' in report['result'] and report['result']['joint_states'] != result.get('joint_states'):
+        changed.append('joint_states')
+    if 'joint_dynamics' in report['result'] and report['result']['joint_dynamics'] != result.get('joint_dynamics'):
+        changed.append('joint_dynamics')
+    if 'training_regime' in report['result'] and report['result']['training_regime'] != result.get('training_regime'):
+        changed.append('training_regime')
+    if 'template_draws' in report['result'] and report['result']['template_draws'] != result.get('template_draws'):
+        changed.append('template_draws')
+    if 'block_stress' in report['result'] and report['result']['block_stress'] != result.get('block_stress'):
+        changed.append('block_stress')
+    if 'empirical_w1' in report['result'] and report['result']['empirical_w1'] != result.get('empirical_w1'):
+        changed.append('empirical_w1')
     return {
         '实验编号':manifest['experiment'],'引擎方法':manifest['method'],
         '来源': '原始 CSV（字节与数值指纹均匹配）' if is_csv else '内置样例（数值指纹匹配）',

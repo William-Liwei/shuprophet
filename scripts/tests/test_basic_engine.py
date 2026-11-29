@@ -43,6 +43,11 @@ class BasicEngineTests(unittest.TestCase):
             self.assertEqual(saved['synthetic'],report['preview']['synthetic'])
             self.assertEqual(manifest['discovery']['config'], {'dataset_id':'energy', 'columns':recipe['columns'], 'window':48, 'stride':48})
             self.assertEqual((manifest['discovery']['train_windows'], manifest['discovery']['holdout_windows']), (28, 7))
+            evidence=manifest['discovery']['selection']
+            self.assertEqual(evidence['policy'],'chronological-prefix-v1')
+            self.assertEqual(evidence['holdout'],dict(available_windows=7,analyzed_windows=7,distinct_rows=336,first_row=1383,last_row=1718))
+            self.assertEqual(json.loads(z.read('report.json'))['result']['discovery']['selection'],evidence)
+            self.assertIn('第 1383–1718 行',z.read('report.html').decode())
             html=z.read('report.html').decode()
             self.assertIn('窗口长度 / 步长', html)
             self.assertIn('训练模式覆盖', html)
@@ -95,6 +100,44 @@ class BasicEngineTests(unittest.TestCase):
             self.assertEqual((result['train_windows'],result['holdout_windows']), (3,1) if n==36 else (8,2))
             with self.assertRaisesRegex(ValueError,'变量不在基础版范围'):
                 engine.discovery(dict(cfg,columns=['x','y','z']))
+
+    def test_late_holdout_regime_enters_a_wider_span_without_changing_sampler(self):
+        rows=[[50+(i%24)/10+(75 if i>=18000 else 0)] for i in range(20000)]
+        meta=engine.profile('csv','Synthetic late regime',['x'],rows,'upload')
+        engine.active['csv']=meta
+        engine.inputs['csv']=(meta,rows)
+        config=dict(dataset_id='csv',window=48,columns=['x'])
+        _,prefix,(_,hold,_)=engine.discovery(dict(config,stride=1))
+        self.assertEqual(max(v[0] for window in hold for v in window),52.3)
+        self.assertEqual(prefix['selection']['holdout']['last_row'],16227)
+        _,wide,(_,hold,_)=engine.discovery(dict(config,stride=89))
+        self.assertEqual(max(v[0] for window in hold for v in window),127.3)
+        self.assertEqual(wide['selection']['holdout']['last_row'],19964)
+        self.assertEqual(wide['holdout_windows'],45)
+
+    def test_intake_preview_reports_identity_and_quota_without_retention_or_observations(self):
+        def parsed(name, columns, records):
+            return engine.parse_csv_bytes((columns+'\n'+'\n'.join(records)+'\n').encode(),name)
+        version=[str(1000+i) for i in range(40)]
+        original, rows=parsed('existing.csv','x',version)
+        timed, timed_rows=parsed('counter.csv','time,x',[f'{i*2},{value}' for i,value in enumerate(version)])
+        name_only, unrelated_rows=parsed('upload.csv','x',[str(3000+i) for i in range(40)])
+        for meta,values in ((original,rows),(timed,timed_rows),(name_only,unrelated_rows)):
+            engine.retain_upload(meta,values)
+        engine.jobs['existing-experiment']=({'config':{'dataset_id':original['id']}},None)
+        incoming,_=parsed('upload.csv','x',version)
+        preview=engine.intake_preview(incoming)
+        self.assertEqual([x['match'] for x in preview['matches']],['bytes','matrix','name'])
+        self.assertTrue(preview['matches'][0]['has_experiments'])
+        self.assertEqual(preview['matches'][1]['time_order'],'ascending')
+        self.assertEqual(preview['quota'],{'used':3,'limit':24})
+        self.assertNotIn(incoming['id'],engine.active)
+        self.assertNotIn(incoming['id'],engine.inputs)
+        self.assertEqual(list(engine.jobs),['existing-experiment'])
+        self.assertEqual(set(preview['candidate']),{'name','rows','columns','time_order','source_sha256','source_csv_sha256'})
+        for item in [preview['candidate'],*preview['matches']]:
+            self.assertNotIn('preview',item)
+            self.assertNotIn('statistics',item)
 
     def test_csv_parses_local_contiguous_matrix(self):
         rows='timestamp,load,temp\r\n'+''.join(f'{i},{i + 1},{i + 2}\r\n' for i in range(42))
@@ -171,6 +214,23 @@ class BasicEngineTests(unittest.TestCase):
         self.assertIsNone(changing['outside_typical'])
         _,exact=engine.inspect_time_order(['100000000000000000000000.000000000001','100000000000000000000000.000000000002'])
         self.assertEqual(exact['typical'],'0.000000000001')
+
+    def test_cadence_inspection_preserves_physical_source_lines_but_not_values(self):
+        stamp=720900014
+        rows=['time,private-measurement']
+        for i in range(56):
+            if i:stamp+=10 if i<38 else 20
+            rows.append(f'{stamp},{960051717+i}')
+            if i==37:rows.append('')
+        meta,_=engine.parse_csv_bytes(('\n'.join(rows)+'\n').encode(),'sensitive.csv')
+        detail=meta['cadence']['inspection']
+        self.assertEqual(detail['longer_count'],18)
+        self.assertEqual(detail['shorter_count'],0)
+        self.assertEqual(len(detail['locations']),16)
+        self.assertEqual(detail['locations'][0],dict(direction='longer',from_csv_line=39,to_csv_line=41,interval='20',deviation='10'))
+        self.assertEqual(detail['frequency'],[dict(interval='10',count=37),dict(interval='20',count=18)])
+        for secret in ['720900014','960051717','private-measurement','sensitive.csv']:
+            self.assertNotIn(secret,json.dumps(detail))
 
     def test_exact_csv_is_reused_at_limit_and_only_unused_uploads_can_be_removed(self):
         initial,payload=engine.demos['energy']

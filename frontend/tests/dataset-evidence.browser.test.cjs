@@ -44,7 +44,7 @@ test('actual uploaded dataset proofs separate both hashes and download only the 
       await p.getByRole('button',{name:'导入 CSV'}).waitFor()
       const data=Buffer.from('power,temp\n'+Array.from({length:40},(_,i)=>`${i+82716},${i+89216}\n`).join(''))
       const exact=createHash('sha256').update(data).digest('hex')
-      await p.locator('input[type=file]').setInputFiles({name:'private-test.csv',mimeType:'text/csv',buffer:data})
+      await p.getByLabel('选择要导入的 CSV 文件').setInputFiles({name:'private-test.csv',mimeType:'text/csv',buffer:data})
       await p.getByText('数据来源凭证',{exact:true}).click()
       await p.getByText(exact,{exact:true}).waitFor()
       const [saved]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'下载数据凭证 JSON'}).click()])

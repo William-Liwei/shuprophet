@@ -8,6 +8,8 @@ import math
 from pathlib import Path
 import re
 import zipfile
+from basic_csv_schema import valid_csv_schema
+from basic_selection import coverage as window_selection
 
 FILES = {'synthetic.csv', 'report.html', 'report.json', 'manifest.json'}
 LIMIT = 16 * 1024 * 1024
@@ -83,6 +85,12 @@ def inspect_export(path, source_csv=None, expected_zip=None):
         or report.get('config') != config or result.get('split') != split or result.get('discovery') != upstream
         or config.get('discovery_id') != upstream.get('id') or config.get('dataset_id') != recipe.get('dataset_id')):
         raise ValueError('Manifest, report and upstream recipe disagree')
+    schema=manifest.get('source_schema')
+    if 'source_schema' in manifest or 'source_schema' in upstream:
+        if ('source_csv_sha256' not in manifest or not valid_csv_schema(schema)
+            or schema != upstream.get('source_schema') or not valid_csv_schema(upstream.get('source_schema'))
+            or split.get('order')!='ascending'):
+            raise ValueError('Explicit original time column evidence is inconsistent')
     for key in ('source_sha256', 'source_csv_sha256'):
         if key == 'source_sha256' or key in manifest:
             expect(manifest.get(key), lambda v: isinstance(v, str) and SHA256.fullmatch(v), f'Invalid {key}')
@@ -93,7 +101,13 @@ def inspect_export(path, source_csv=None, expected_zip=None):
     if result.get('columns') != columns:
         raise ValueError('Report columns disagree with source recipe')
     length = expect(recipe.get('window'), lambda v: type(v) is int and 8 <= v <= 256, 'Invalid window length')
-    expect(recipe.get('stride'), lambda v: type(v) is int and 1 <= v <= 256, 'Invalid window stride')
+    stride = expect(recipe.get('stride'), lambda v: type(v) is int and 1 <= v <= 256, 'Invalid window stride')
+    if 'selection' in upstream:
+        expected = window_selection(split.get('train_rows'),split.get('holdout_rows'),length,stride)
+        declared = upstream['selection']
+        if (json.dumps(declared,sort_keys=True) != json.dumps(expected,sort_keys=True)
+            or any(type(upstream.get(key+'_windows')) is not int or upstream[key+'_windows'] != expected[key]['analyzed_windows'] for key in ('train','holdout'))):
+            raise ValueError('Declared window selection disagrees with Basic v1 geometry')
     count = expect(config.get('count'), lambda v: type(v) is int and 8 <= v <= 512, 'Invalid sample count')
     if length * count * len(columns) > 150000:
         raise ValueError('Declared sample size exceeds the Basic limit')

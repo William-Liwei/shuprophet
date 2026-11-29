@@ -49,31 +49,7 @@
         </div>
       </div>
       <p class="s-muted control-note">{{ controlNote }}</p>
-      <div class="s-table-wrap">
-        <table class="s-table compare-table">
-          <caption>生成配方</caption>
-          <thead><tr><th scope="col">记录项目</th><th scope="col">A</th><th scope="col">B</th></tr></thead>
-          <tbody>
-            <tr v-for="field in comparison.fields" :key="field.key" :class="{ changed: field.changed }">
-              <th scope="row">{{ field.label }}<small v-if="field.changed">不同</small></th>
-              <td>{{ recipeValue(field, 'a') }}</td><td>{{ recipeValue(field, 'b') }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p v-if="comparison.reasons.length" class="s-muted delta-note" role="status">仅并列展示，不计算差值：{{ comparison.reasons.join(' ') }}</p>
-      <div class="s-table-wrap">
-        <table class="s-table compare-table">
-          <caption>报告指标</caption>
-          <thead><tr><th scope="col">报告指标</th><th scope="col">A</th><th scope="col">B</th><th scope="col">B − A</th></tr></thead>
-          <tbody>
-            <tr v-for="field in comparison.metrics" :key="field.key">
-              <th scope="row">{{ field.label }}<small>{{ field.hint }}</small></th>
-              <td>{{ metricValue(field, 'a') }}</td><td>{{ metricValue(field, 'b') }}</td><td>{{ metricValue(field, 'delta') }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <ExperimentComparisonReading :comparison="comparison" :recipe-value="recipeValue" :metric-value="metricValue" />
       <p class="s-muted compare-caution">差值只描述本次结果，不代表统计显著或总体质量。不用缺失指标补零；历史下游报告未保存足够的预测器配方，因此预测误差不计算差值。</p>
       <details v-if="snapshot" class="comparison-record">
         <summary>保存对照证据</summary>
@@ -99,6 +75,7 @@ import { useStudioStore } from '../../stores/studio'
 import { isJobId } from '../../utils/studioLineage.mjs'
 import { comparisonCandidates, comparisonKeys, comparisonQuery, generationComparison } from '../../utils/experimentComparison.mjs'
 import { comparisonHtml, comparisonText, portableComparison } from '../../utils/experimentComparisonReport.mjs'
+import ExperimentComparisonReading from './ExperimentComparisonReading.vue'
 
 const studio = useStudioStore(), route = useRoute(), router = useRouter()
 const panel = ref(null), localRecords = ref({}), loading = ref(false), pairError = ref(''), copyStatus = ref('')
@@ -227,14 +204,11 @@ defineExpose({ focus: () => panel.value?.focus() })
 .source-note div{min-width:0;display:grid;gap:4px}.source-note p{margin:0}
 .pair-records{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
 .pair-records div{min-width:0;display:grid;justify-items:start;align-content:start;gap:5px;padding:12px;background:#f3f8f3;border-radius:8px}
-code{overflow-wrap:anywhere}.control-note,.delta-note,.compare-caution{margin:14px 0}
+code{overflow-wrap:anywhere}.control-note,.compare-caution{margin:14px 0}
 .comparison-record{margin-top:18px;padding-top:12px;border-top:1px solid #dce7df}
 .comparison-record summary{font-weight:700}
 .comparison-record textarea{width:100%;font:inherit;resize:vertical}
-.compare-caution{margin-bottom:0}.compare-table caption{text-align:start;font-weight:700;padding:10px}
-.compare-table th small{display:block;color:#4f6355;font-weight:400}
-.compare-table td,.compare-table th{padding:8px;font-variant-numeric:tabular-nums}
-.compare-table .changed th{color:#1f5a44}.compare-table .changed th small{font-weight:700}
+.compare-caution{margin-bottom:0}
 @media(max-width:690px){.pair-entry{grid-template-columns:1fr 1fr}.pair-entry button{grid-column:1/-1;justify-self:start}}
 @media(max-width:400px){.pair-entry{grid-template-columns:1fr}}
 </style>

@@ -42,9 +42,13 @@ test('real same-name CSV profiles keep exact selections, column gaps and indepen
       await p.goto(base+'/datasets')
       await p.getByRole('button',{name:'导入 CSV'}).waitFor()
       const contents=Array.from({length:40},(_,i)=>`${i},${100+i}`).join('\n')+'\n'
-      const upload=header=>p.locator('input[type=file]').setInputFiles({name:'same.csv',mimeType:'text/csv',buffer:Buffer.from(header+'\n'+contents)})
+      const upload=header=>p.getByLabel('选择要导入的 CSV 文件').setInputFiles({name:'same.csv',mimeType:'text/csv',buffer:Buffer.from(header+'\n'+contents)})
       await upload('power,temp');await p.getByText(/本机已上传 1 \/ 24/).waitFor()
-      await upload('power,Temp');await p.getByText(/本机已上传 2 \/ 24/).waitFor()
+      await upload('power,Temp');
+      const review=p.getByRole('dialog',{name:'核对 CSV 导入'})
+      await review.getByText('数值矩阵一致，原始字节不同',{exact:true}).waitFor()
+      await review.getByRole('button',{name:'作为新文件保留'}).click()
+      await p.getByText(/本机已上传 2 \/ 24/).waitFor()
       const active=(await (await p.request.get(base+'/api/studio/datasets')).json()).datasets
       await p.getByText('对照两份数据概况',{exact:true}).click()
       await p.getByLabel('对照数据集',{exact:true}).selectOption(active[0].id)

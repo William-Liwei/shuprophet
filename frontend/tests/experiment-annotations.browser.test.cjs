@@ -1,0 +1,83 @@
+const test=require('node:test'), assert=require('node:assert/strict'),fs=require('node:fs/promises'), path=require('node:path'), {spawn}=require('node:child_process')
+const {chromium,devices}=require('playwright')
+const root=path.resolve(__dirname,'../..')
+const markKey='studio-experiment-review-notes-v1'
+const download=async(page,button)=>{
+  const ready=page.waitForEvent('download');await button.click();const item=await ready
+  return JSON.parse(await fs.readFile(await item.path(),'utf8'))
+}
+const loadFile=(chooser,object)=>chooser.setInputFiles({name:'mark.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(object))})
+async function launch(){
+  const cp=spawn('python3',['scripts/start_local.py','--skip-setup','--basic','--port','0'],{cwd:root,stdio:['ignore','pipe','pipe']})
+  let logs=''
+  cp.stderr.on('data',bytes=>{logs+=bytes})
+  return new Promise((resolve,reject)=>{
+    const stop=setTimeout(()=>{cp.kill();reject(Error(logs || 'not listening'))},9000)
+    cp.once('error',err=>{clearTimeout(stop);reject(err)})
+    cp.once('exit',code=>{clearTimeout(stop);reject(Error('local server exited '+code+logs))})
+    cp.stdout.on('data',bytes=>{const url=String(bytes).match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];if(url){clearTimeout(stop);resolve({cp,url})}})
+  })
+}
+test('desktop and iPhone: exact local notes and tag filtering, default private export, non-mutating import preview',{timeout:90000},async()=>{
+  const b=await chromium.launch({executablePath:'/tmp/chromium',args:['--no-sandbox']})
+  try{for(const mobile of [false,true]){
+    const {cp,url}=await launch()
+    const p=await b.newPage(mobile?devices['iPhone 13']:{viewport:{width:1440,height:950}})
+    const errors=[],writes=[];p.on('pageerror',err=>errors.push(err.message));p.on('request',req=>{if(req.method()==='POST'&&req.url().includes('/api/'))writes.push(req.url())})
+    p.setDefaultTimeout(12000)
+    const post=async(route,data)=>(await p.request.post(url+'/api/studio'+route,{data})).json()
+    const dataset=await post('/datasets/demo',{demo:'energy'})
+    const source=await post('/discover',{dataset_id:dataset.id,window:8,stride:8,columns:[dataset.columns[0]]})
+    const [a,other]=[await post('/generate',{discovery_id:source.id,count:8,seed:0}),await post('/generate',{discovery_id:source.id,count:8,seed:1})]
+    assert.equal(a.status,'completed');assert.equal(other.status,'completed')
+    try{
+      const details=p.getByRole('region',{name:'实验详情'}),index=p.getByRole('region',{name:'实验索引'})
+      const tags=details.getByLabel('实验标签',{exact:true}),note=details.getByLabel('私用实验备注'),picker=details.getByLabel('预览标记 JSON')
+      const opening=details.getByText('整理此实验 · 我的标签和备注',{exact:true})
+      const store=()=>p.evaluate(key=>sessionStorage.getItem(key),markKey)
+      const readJobs=async()=>(await p.request.get(url+'/api/studio/jobs')).text()
+      const original=await readJobs()
+      await p.goto(url+'/experiments?job='+a.id)
+      await opening.click()
+      await tags.fill('基线，QA');await note.fill('保密批注\n保留原状')
+      await details.getByRole('button',{name:'保存个人标记'}).click()
+      await details.getByText(/个人标记已保存/).waitFor()
+      await p.reload();await opening.click()
+      assert.equal(await tags.inputValue(),'基线，QA');assert.equal(await note.inputValue(),'保密批注\n保留原状')
+      await index.getByLabel('个人实验标签').selectOption('qa')
+      assert.equal(await index.getByRole('listitem').count(),1)
+      assert.match(await index.getByRole('listitem').innerText(),new RegExp(a.id))
+      await index.getByRole('button',{name:'清空筛选'}).click()
+      assert.equal(await index.getByRole('listitem').count(),3)
+      await details.getByText('下载本条标记备份',{exact:true}).click()
+      const button=details.getByRole('button',{name:'下载标记 JSON'})
+      const publicOnly=await download(p,button)
+      assert.deepEqual(publicOnly.tags,['基线','QA']);assert.equal(publicOnly.identity.id,a.id);assert.equal(publicOnly.identity.discovery,source.id)
+      assert.equal(Object.hasOwn(publicOnly,'note'),false)
+      await details.getByLabel('同时导出私用备注').check()
+      const privateCopy=await download(p,button)
+      assert.equal(privateCopy.note,'保密批注\n保留原状')
+      const initial=await store()
+      const restore={...publicOnly,tags:['已复核']}
+      await loadFile(picker,restore)
+      await details.getByText('只是预览，没有写入。').waitFor()
+      assert.equal(await store(),initial)
+      await details.getByRole('button',{name:'取消导入标记'}).click()
+      assert.equal(await store(),initial)
+      await loadFile(picker,restore)
+      await details.getByRole('button',{name:'确认应用标记'}).click()
+      assert.equal(await tags.inputValue(),'已复核');assert.equal(await note.inputValue(),'保密批注\n保留原状')
+      const saved=await store()
+      await p.goto(url+'/experiments?job='+other.id)
+      await opening.click();assert.equal(await note.inputValue(),'')
+      await loadFile(picker,privateCopy)
+      await details.getByText(/不属于当前确切实验/).waitFor()
+      assert.equal(await store(),saved);assert.equal(await note.inputValue(),'')
+      assert.equal(await readJobs(),original)
+      assert.deepEqual(writes,[]);assert.deepEqual(errors,[])
+      await p.getByRole('region',{name:'实验详情'}).locator('summary').first().scrollIntoViewIfNeeded()
+      assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true)
+      console.log('PASS '+(mobile?'iPhone':'desktop')+' notes, exact source, read-only CSV-independent export & import, tag list and no server writes')
+    }finally{await p.close();cp.kill()}
+  }}finally{await b.close()}
+})

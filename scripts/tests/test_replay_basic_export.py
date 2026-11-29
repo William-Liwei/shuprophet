@@ -51,6 +51,33 @@ class ReplayTests(unittest.TestCase):
                 replay(z,p)
             p.write_bytes(raw)
             self.assertEqual(replay(z,p)['不一致的质量指标'],[])
+    def test_selection_is_optional_on_v1_and_inconsistent_bounds_are_rejected(self):
+        payload=evidence(*engine.demos['energy'])
+        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+            files={k:archive.read(k) for k in archive.namelist()}
+        with tempfile.TemporaryDirectory() as tmp:
+            z=Path(tmp)/'selection.zip'
+            def rewrite(legacy):
+                report=json.loads(files['report.json'])
+                manifest=json.loads(files['manifest.json'])
+                upstream=manifest['discovery']
+                if legacy:
+                    upstream.pop('selection')
+                else:
+                    upstream['selection']['holdout']['last_row']+=1
+                report['result']['discovery']=upstream
+                html=engine.html_report(report)
+                encoded=engine.enc(report)
+                manifest['sha256'].update({'report.json':engine.stamp(encoded),'report.html':engine.stamp(html)})
+                with zipfile.ZipFile(z,'w') as out:
+                    for name,data in dict(files,**{'report.json':encoded,'report.html':html,'manifest.json':engine.enc(manifest)}).items():
+                        out.writestr(name,data)
+            rewrite(False)
+            with self.assertRaisesRegex(ValueError,'selection disagrees'):
+                verify(z)
+            rewrite(True)
+            self.assertTrue(replay(z)['生成 CSV 字节匹配'])
+
     def test_honestly_reports_rehashed_csv_and_metric_drift(self):
         payload=evidence(*engine.demos['energy'])
         with zipfile.ZipFile(io.BytesIO(payload)) as archive:

@@ -6,6 +6,7 @@
       <StudioChart v-if="histogram" :option="histogram" :height="240" accessible-name="数值分布：留出集与合成数据" :axis-label="basic ? '原始值分箱中心' : '分箱中心'" />
       <p v-else class="s-muted" role="status">{{ diagnostics.histogram.reason }}</p>
       <p class="s-chart-note">纵轴为分箱频数占比（0–1）。<span v-if="histogram">双方均有效：{{ diagnostics.histogram.paired }} / {{ diagnostics.histogram.total }} 个分箱。</span></p>
+      <HistogramDifference v-if="basic" :pair="diagnostics.histogram" :channel="channel" />
     </section>
     <section class="s-panel" aria-labelledby="coordinate-acf-title">
       <h3 id="coordinate-acf-title">时间依赖</h3>
@@ -28,6 +29,7 @@
 </template>
 <script setup>
 import { computed } from 'vue'
+import HistogramDifference from './HistogramDifference.vue'
 import StudioChart from './StudioChart.vue'
 import { lines } from './chartOptions'
 import { qualityCoordinates } from '../../utils/qualityCoordinates.mjs'

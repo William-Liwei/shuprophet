@@ -18,3 +18,21 @@ test('prototype plots keep coordinate alignment and missing gaps, including lega
   assert.equal(patternPrototype({mean_curve:[3,4]},1).available,false)
   assert.equal(patternPrototype({},0).available,false)
 })
+
+test('projection origin is shown only for exact Basic training rows, leaving other coordinates displayable',async()=>{
+ const {describeProjectionWindows}=await import('../src/utils/discoveryPatternPlots.mjs')
+ const cluster=[{id:0,name:'group'}], config={window:8,stride:4}
+ const result={projection_kind:'basic-first-signal-v1',columns:['signal','other'],
+  selection:{policy:'chronological-prefix-v1',train:{first_row:1,last_row:12,analyzed_windows:2}},
+  points:[{cluster:0,x:1,y:2,window_index:1,first_data_row:1,last_data_row:8},
+          {cluster:0,x:0,y:3,window_index:2,first_data_row:5,last_data_row:12}]}
+ const valid=describeProjectionWindows(result,config,cluster)
+ assert.equal(valid.canSearch,true)
+ assert.deepEqual(valid.records[1].window,{index:2,first:5,last:12})
+ assert.equal(valid.records[1].x,0)
+ const invalid=describeProjectionWindows({...result,points:[result.points[0],{...result.points[1],last_data_row:8}]},config,cluster)
+ assert.equal(invalid.canSearch,false)
+ assert.equal(invalid.records[1].window,null)
+ const older=describeProjectionWindows({...result,projection_kind:undefined},config,cluster)
+ assert.equal(older.basic,false);assert.equal(older.records.length,2);assert.equal(older.records[0].window,null)
+})

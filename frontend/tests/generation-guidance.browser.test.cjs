@@ -38,7 +38,11 @@ test('actual Basic guidance uses selected training counts and reversible trial c
   assert.ok(mode,JSON.stringify(source.result.clusters))
   runtime=await engine.chromium.launch({executablePath:chromium,headless:true,args:['--no-sandbox']})
   const page=await runtime.newPage({viewport:{width:1200,height:920}}),posts=[],errors=[]
-  page.on('request',req=>{if(req.method()==='POST'&&req.url().endsWith('/api/studio/generate'))posts.push(req.postDataJSON())})
+  page.on('request',req=>{
+   if(req.method()!=='POST')return
+   const endpoint=new URL(req.url()).pathname
+   if(endpoint==='/api/studio/generate'||endpoint==='/api/studio/generation-receipts/run')posts.push({endpoint,body:req.postDataJSON()})
+  })
   page.on('pageerror',e=>errors.push(e.message))
   await page.goto(origin+'/generate')
   const guide=page.getByLabel('生成试跑建议')
@@ -67,7 +71,13 @@ test('actual Basic guidance uses selected training counts and reversible trial c
   await trial.click()
   await page.getByRole('button',{name:'生成并验证数据'}).click()
   await page.getByRole('link',{name:/查看质量报告/}).waitFor()
-  assert.deepEqual(posts,[{discovery_id:source.id,count:16,seed:11,target:mode.id,strength:.13}])
+  assert.equal(posts.length,1)
+  assert.equal(posts[0].endpoint,'/api/studio/generation-receipts/run')
+  assert.deepEqual(posts[0].body.recipe,{discovery_id:source.id,count:16,seed:11,target:mode.id,strength:.13})
+  const after=await (await fetch(origin+'/api/studio/jobs')).json()
+  const saved=after.jobs.filter(job=>job.kind==='generate')
+  assert.equal(saved.length,1)
+  assert.deepEqual(saved[0].config,{...posts[0].body.recipe,dataset_id:data.id})
   assert.deepEqual(errors,[])
  }finally{
   if(runtime)await runtime.close()

@@ -2,7 +2,10 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import axios from 'axios'
 import { isZip, exportFilename, saveDownload } from '../utils/studioDownload.mjs'
+import { ANNOTATIONS_KEY } from '../utils/experimentAnnotations.mjs'
 import { isJobId, jobDatasetId } from '../utils/studioLineage.mjs'
+import { WORKING_SET_KEY } from '../utils/datasetWorkingSet.mjs'
+import { generationReceipt, matchesReceiptJob, RECEIPT_KEY } from '../utils/generationReceipt.mjs'
 import { basicJobQuota, exactRemovalPreview } from '../utils/experimentLifecycle.mjs'
 import { browserStore, datasetRecords, jobRecord, mergeJobs, rememberJob, refreshRememberedJobs, combineJobLists } from '../utils/studioRecords.mjs'
 
@@ -59,6 +62,9 @@ export const useStudioStore = defineStore('studio', () => {
     datasets.value = []; demos.value = []; recentJobs.value = []; rememberedJobs.value = new Map(); capabilities.value = null; downloads.clear()
     select(''); connected.value = false; loading.value = false
     browserStore('sessionStorage', 'studio-llm-conversation-v1', null)
+    browserStore('sessionStorage', WORKING_SET_KEY, null)
+    browserStore('sessionStorage', RECEIPT_KEY, null)
+    browserStore('sessionStorage', ANNOTATIONS_KEY, null)
   }
   function setAccessToken(value) {
     const next = String(value ?? '').trim()
@@ -109,12 +115,22 @@ export const useStudioStore = defineStore('studio', () => {
     if (epoch === workspaceEpoch.value && datasets.value.some(row => row.id === result?.id)) select(result.id)
     return result
   }
-  async function upload(file) {
+  async function previewDatasetIntake(file, { signal, timeColumn, columnReview = false } = {}) {
+    const form = new FormData()
+    form.append('file', file)
+    if(Number.isInteger(timeColumn))form.append('time_column',String(timeColumn))
+    return action('/datasets/intake-preview' + (columnReview ? '?schema=original' : ''), form, { signal, quiet: true })
+  }
+  async function previewDatasetCsvCopy(config, { signal } = {}) {
+    return action('/datasets/csv-copy', config, { signal, quiet: true })
+  }
+  async function upload(file, { selectDuplicate = true, timeColumn } = {}) {
     const epoch = workspaceEpoch.value
     const form = new FormData(); form.append('file', file)
+    if(Number.isInteger(timeColumn))form.append('time_column',String(timeColumn))
     const result = await action('/datasets/upload', form)
     await refresh()
-    if (epoch === workspaceEpoch.value && datasets.value.some(row => row.id === result?.id)) select(result.id)
+    if ((!result?.duplicate || selectDuplicate) && epoch === workspaceEpoch.value && datasets.value.some(row => row.id === result?.id)) select(result.id)
     return result
   }
   async function removeUpload(id) {
@@ -124,6 +140,7 @@ export const useStudioStore = defineStore('studio', () => {
     await refresh()
     return epoch === workspaceEpoch.value && !datasets.value.some(row => row.id === id)
   }
+  const loadLagAlignment = (config, { signal } = {}) => action('/datasets/lag-alignment', config, { signal, quiet: true })
   async function previewJobRemoval(id, { signal } = {}) {
     if (!connected.value || !jobQuota.value?.removable || !isJobId(id) || removedJobs.value.has(id)) return null
     const preview = await action('/jobs/removal-preview', { job_id: id }, { signal, quiet: true })
@@ -150,6 +167,14 @@ export const useStudioStore = defineStore('studio', () => {
     }
     const job = jobRecord(result)
     if (!job) { error.value = '引擎未返回有效的实验编号。请先查看实验记录，避免重复提交。'; throw new Error(error.value) }
+    acceptSubmittedJob(job)
+    if (requestedDataset === selectedId.value) {
+      if (kind === 'discover') discoveryId.value = job.id
+      else generationId.value = job.id
+    }
+    return job
+  }
+  function acceptSubmittedJob(job) {
     jobWrite++
     acceptRecent([job], true)
     if (jobQuota.value) {
@@ -157,11 +182,16 @@ export const useStudioStore = defineStore('studio', () => {
       const used = Math.min(quota.limit, Math.max(quota.used, recentJobs.value.length))
       jobQuota.value = { ...quota, used, remaining: quota.limit - used }
     }
-    if (requestedDataset === selectedId.value) {
-      if (kind === 'discover') discoveryId.value = job.id
-      else generationId.value = job.id
-    }
-    return job
+  }
+  async function resolveGenerationReceipt(receipt, run) {
+    const envelope = generationReceipt(receipt)
+    if (!envelope) return { state: 'invalid' }
+    const res = await action('/generation-receipts/' + (run ? 'run' : 'check'), envelope, { quiet: true })
+    if (res?.state !== 'recorded') return { state: res?.state }
+    const job = jobRecord(res.job)
+    if (!matchesReceiptJob(job, envelope) || removedJobs.value.has(job.id)) throw new Error('Invalid generation receipt')
+    acceptSubmittedJob(job)
+    return { state: 'recorded', job }
   }
   function assistantContext() {
     const selectedDiscovery = discovery.value?.status === 'completed' ? discovery.value : null
@@ -207,17 +237,18 @@ export const useStudioStore = defineStore('studio', () => {
       return false
     } finally { if (downloads.get(id) === request) downloads.delete(id) }
   }
-  async function loadJob(id, { signal } = {}) {
+  async function loadJob(id, { signal, isolatedRead = false, rememberRecord = true } = {}) {
     if (!isJobId(id) || removedJobs.value.has(id)) return null
     const epoch = workspaceEpoch.value
     try {
       const { data } = await api.get(`/jobs/${encodeURIComponent(id)}`, { signal })
       const row = jobRecord(data?.job ?? data)
       if (epoch !== workspaceEpoch.value || removedJobs.value.has(id) || signal?.aborted || row?.id !== id) return null
-      remember(row)
+      if(rememberRecord)remember(row)
       return row
     } catch (err) {
-      if (epoch === workspaceEpoch.value && !signal?.aborted && err.response?.status === 401) fail(err)
+      // A direct-report read can surface denial without changing the active workspace.
+      if (!isolatedRead && epoch === workspaceEpoch.value && !signal?.aborted && err.response?.status === 401) fail(err)
       if (signal?.aborted || err.response?.status === 404) return null
       throw err
     }
@@ -234,5 +265,5 @@ export const useStudioStore = defineStore('studio', () => {
   }
   return { datasets, demos, jobs, selectedId, discoveryId, generationId, selected, discoveries, discovery,
     generations, generation, capabilities, error, loading, connected, authRequired, pending,
-    workspaceEpoch, jobQuota, removedJobs, previewJobRemoval, removeJob, setAccessToken, refresh, select, addDemo, upload, removeUpload, submit, ask, assistantContext, startPolling, stopPolling, download, loadJob, openJob }
+    workspaceEpoch, jobQuota, removedJobs, previewJobRemoval, removeJob, setAccessToken, refresh, select, addDemo, loadLagAlignment, previewDatasetIntake, previewDatasetCsvCopy, upload, removeUpload, submit, resolveGenerationReceipt, ask, assistantContext, startPolling, stopPolling, download, loadJob, openJob }
 })

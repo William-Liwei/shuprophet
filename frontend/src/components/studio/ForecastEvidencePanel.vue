@@ -2,9 +2,29 @@
   <section class="s-panel forecast-evidence" aria-labelledby="forecast-title">
     <div class="s-section-heading">
       <div><span class="s-eyebrow">DOES THE DATA HELP?</span><h2 id="forecast-title">下游预测检查</h2></div>
-      <span class="s-pill">{{ evidence.visible ? '报告中的 MAE' : '未评估或未记录' }}</span>
+      <span class="s-pill">{{ probe ? (probe.status==='measured' ? '同一留出段 · 一步预测' : '留出样本不足') : evidence.visible ? '报告中的 MAE' : '未评估或未记录' }}</span>
     </div>
-    <template v-if="evidence.visible">
+    <template v-if="probe">
+      <label v-if="columns?.length>1" class="s-inline-field">预测试验变量<select :value="channel" @change="$emit('pick-channel',$event.target.value)">
+        <option v-for="c in columns" :key="c.index" :value="c.index">{{ c.name }}</option>
+      </select></label>
+      <p class="s-muted">变量：<strong>{{ probe.variable }}</strong>。同一批独立留出记录，预测下一次观测值；误差使用该变量原单位。固定线性模型，不代表生产表现。</p>
+      <p class="s-muted">真实训练 {{ probe.real_pairs.toLocaleString() }} 对；合成训练 {{ probe.synthetic_pairs.toLocaleString() }} 对；真实留出 {{ probe.holdout_pairs.toLocaleString() }} 对。真实重叠窗口去重，不跨窗口或缺口拼接。</p>
+      <p v-if="probe.status!=='measured'" role="status">至少需要 16 对独立留出观测；本次不报告预测误差。</p>
+      <template v-else>
+        <div class="s-table-wrap forecast-table">
+          <table class="s-table"><caption>每种方法使用同一批留出记录</caption>
+            <thead><tr><th scope="col">方法</th><th scope="col">MAE</th><th scope="col">RMSE</th></tr></thead>
+            <tbody><tr v-for="row in probe.rows" :key="row.key"><th scope="row">{{ row.label }}</th>
+              <td>{{ row.metric ? showProbeError(row.metric.mae) : '未评估' }}</td>
+              <td>{{ row.metric ? showProbeError(row.metric.rmse) : '未评估' }}</td></tr></tbody>
+          </table>
+        </div>
+        <p class="s-chart-note">误差越低越好；RMSE 对较大误差更敏感。变量恒定、训练不足或无法稳定计算时不填零。</p>
+        <p v-if="probe.paired" class="s-info-note">混合训练相对仅真实训练：误差更小 {{ probe.paired.lower }} 对，持平 {{ probe.paired.tied }} 对，更大 {{ probe.paired.higher }} 对。相邻对并非独立试验，这不是显著性检验。</p>
+      </template>
+    </template>
+    <template v-else-if="evidence.visible">
       <p class="s-muted">MAE 是平均绝对误差，越低越小。现有报告未核实预测器、步长与尺度是否一致，不假定这些值已经标准化，不用于跨实验排序。</p>
       <div class="s-table-wrap forecast-table">
         <table class="s-table">
@@ -35,7 +55,13 @@
 <script setup>
 import { computed } from 'vue'
 import { forecastEvidence, formatForecastValue } from '../../utils/forecastEvidence.mjs'
-const props=defineProps({ utility:Object, basic:Boolean })
+import { basicForecastRows, showProbeError } from '../../utils/basicForecastProbe.mjs'
+const props=defineProps({ utility:Object, basic:Boolean, basicProbe:Object, channel:Number, columns:Array })
+defineEmits(['pick-channel'])
+const probe=computed(()=> {
+  const row=basicForecastRows(props.basicProbe,props.channel,props.basic)
+  return row && props.columns?.some(c=>c.index===props.channel && c.name===row.variable) ? row : null
+})
 const evidence=computed(()=>forecastEvidence(props.utility))
 const signed=value=>(value>0?'+':'')+formatForecastValue(value)
 </script>

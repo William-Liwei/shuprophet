@@ -38,3 +38,20 @@ test('Basic preflight uses the engine split and only presets two selected variab
   assert.deepEqual(checkDiscoveryConfig({...d,rows:20000},{ ...preset, stride:1 },basic).split,{train:180,holdout:180})
   assert.equal(discoveryRules({engine:'private'}), null)
 })
+
+test('Basic preflight exposes capped extents, offers an optional wider stride, and never recommends unplugged geometry',async()=>{
+  const {discoveryRules}=await import('../src/utils/discoveryWindowChecks.mjs')
+  const basic=discoveryRules({engine:'basic'})
+  const long={...dataset,rows:20000}
+  const cfg={...inputs,window:48,stride:1}
+  const result=checkDiscoveryConfig(long,cfg,basic)
+  assert.deepEqual(result.coverage.holdout,{available:3953,analyzed:180,start:16001,end:16227,distinct:227,rows:4000})
+  assert.equal(result.coverage.suggestedStride,89)
+  const wider=checkDiscoveryConfig(long,{...cfg,stride:89},basic)
+  assert.deepEqual(wider.split,{train:180,holdout:45})
+  assert.deepEqual(wider.coverage.holdout,{available:45,analyzed:45,start:16001,end:19964,distinct:2160,rows:4000})
+  assert.equal(wider.coverage.suggestedStride,null)
+  assert.match(checkDiscoveryConfig(long,{...cfg,stride:89}).error,/步长/)
+  const smallLimit=discoveryRules({engine:'basic',discovery:{max_stride:48}})
+  assert.equal(checkDiscoveryConfig(long,cfg,smallLimit).coverage.suggestedStride,null)
+})

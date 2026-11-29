@@ -40,7 +40,7 @@ export async function checkDatasetCsv(file, maxBytes = MAX_BYTES) {
   if (rows.length < 2) return { error: '未找到数据行。请确认文件包含一行表头及至少一行数据。' }
   const [header, row] = rows
   if (!header.commas && !row.commas && ((header.tabs && header.tabs === row.tabs) || (header.semicolons && header.semicolons === row.semicolons))) {
-    return { error: '文件似乎用了制表符或分号。请将列分隔符改为英文逗号后重试。' }
+    return { error: '文件似乎用了制表符或分号。请将列分隔符改为英文逗号后重试。', code: 'alternate-delimiter' }
   }
   return { ok: true }
 }

@@ -180,6 +180,46 @@
     get('recipe-meaning').textContent = t(phaseMeaning[phase],meaningEnglish[phase]) + t(' 留出不参与分组或生成；不是现场数据或下游效果验证。',' The holdout is excluded from grouping and generation. This is not field data or a downstream performance result.');
     get('recipe-digest').textContent = set.fingerprint;
   }
+  const pointBox = get('point-inspector'), slider = get('point-slider');
+  let plotted = null;
+  function paintPoint() {
+    if (!plotted) return;
+    const { first, second, projectY, p, channel } = plotted;
+    const step = +slider.value, i = step - 1;
+    const x = 36 + i * 540 / Math.max(1, first.length - 1);
+    const track = get('point-track');
+    track.setAttribute('visibility',pointBox.open ? 'visible' : 'hidden');
+    const [line,dotA,dotB] = track.children;
+    line.setAttribute('x1',x);line.setAttribute('x2',x);
+    for (const [dot,values] of [[dotA,first],[dotB,second]]) {
+      dot.setAttribute('visibility',values.length && pointBox.open ? 'visible' : 'hidden');
+      if(values.length){dot.setAttribute('cx',x);dot.setAttribute('cy',projectY(values[i]));}
+    }
+    get('point-summary').textContent = t('检查单个采样点','Inspect an individual sample point');
+    get('point-slider-label').textContent = t('采样步','Sample step');
+    const label = t('第 ','Step ') + step + t(' 步','') + ' / ' + first.length;
+    slider.setAttribute('aria-valuetext',label);
+    const val = n => String(n) + ' ' + channel.unit;
+    const delta = second.length ? Number((second[i] - first[i]).toFixed(7)) : null;
+    get('point-readout').textContent = label + ' · ' + p.first + ' ' + val(first[i]) +
+      (second.length ? ' · ' + p.second + ' ' + val(second[i]) + t(' · 差值 ',' · Difference ') + (delta > 0 ? '+' : '') + val(delta) : '');
+    get('point-largest').hidden = !second.length;
+    get('point-largest').textContent = t('跳到差值最大点','Jump to largest difference');
+    get('point-explanation').textContent = second.length
+      ? t('差值为生成减留出，仅比较图中这两个不配对的窗口；不能当作预测误差。','Difference is generated minus held-out, for these two unpaired windows only; it is not forecast error.')
+      : t('此阶段只有一条曲线，不计算差值。','This stage has one curve, so no difference is calculated.');
+  }
+  slider.addEventListener('input',paintPoint);
+  pointBox.addEventListener('toggle',paintPoint);
+  get('point-largest').addEventListener('click',()=>{
+    if (!plotted?.second.length) return;
+    const { first,second } = plotted;
+    let selected = 0;
+    for(let i=1;i<first.length;i++)if(Math.abs(second[i]-first[i])>Math.abs(second[selected]-first[selected]))selected=i;
+    slider.value=String(selected+1);
+    paintPoint();
+    slider.focus({ preventScroll:true });
+  });
   function update() {
     const d = DEMOS[dataset.value];
     const p = phaseFor(phase);
@@ -238,8 +278,15 @@
       : phase === 'discover'
         ? t('批次统计：全部 ','Batch statistic: all ') + d.train + t(' 个训练窗口，按 ',' training windows, grouped by the first ') + variableName(set.channels[0]) + t(' 的起始值分组。',' value.')
         : t('批次设置：生成 ','Batch settings: ') + d.count + t(' 个候选；图中只展示其中第一个窗口。',' generated candidates; the chart shows only the first.');
+    plotted = { first, second,projectY,p,channel };
+    slider.max = String(first.length);
+    paintPoint();
     describePoints(d, p, channel, first, second);
     shareView();
+    if (typeof ShuAlarm !== 'undefined') ShuAlarm.update(phase === 'evaluate' ? {
+      demo: dataset.value, signal: channel.id, signalName: variableName(channel), unit: channel.unit,
+      sourceDigest: set.fingerprint, first, second, bottom, top, ticks: channel.ticks, projectY, labels: [p.first, p.second]
+    } : null);
     for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.phase === phase));
   }
   function updateVariableNames() {
@@ -270,6 +317,7 @@
   if (initial) window.requestAnimationFrame(() => get('workflow').scrollIntoView({ behavior: 'instant' }));
   get('copy-sample-link').addEventListener('click', copySampleLink);
   variable.closest('label').hidden = false;
+  pointBox.hidden = false;
   get('proof').hidden = false;
   get('lab-share').hidden = false;
   ShuLocale.onChange(() => {

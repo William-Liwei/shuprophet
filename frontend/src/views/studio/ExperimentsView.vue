@@ -48,6 +48,9 @@
           <button v-if="record.status === 'queued' || record.status === 'running'" class="s-button" @click="getDetails()">刷新本条状态</button>
         </div>
         <ExperimentReplay v-if="replayOpen && canCompare" :key="record.id" :job="record" @close="replayOpen = false" />
+        <ExperimentAnnotations v-if="annotationIdentityForDetail && localAnnotationProcess" :key="localAnnotationProcess+':'+annotationIdentityForDetail.id+':'+annotationIdentityForDetail.created"
+          :identity="annotationIdentityForDetail" :saved="matchingAnnotation(annotations,record)" :write="writeAnnotation" />
+        <BasicSeedSensitivity v-if="studio.connected && studio.capabilities?.engine==='basic'" :key="studio.workspaceEpoch + ':' + record.id" :anchor="record" :jobs="studio.jobs" />
         <p v-if="copyNotice" class="s-muted s-index-note" role="status">{{ copyNotice }}</p>
         <label v-if="manualLink" class="s-field">手动复制链接<input :value="manualLink" readonly @focus="$event.target.select()" /></label>
         <p v-if="!sourceDatasetVisible" class="s-muted">原始数据不在当前可见的数据集中。已归档的报告或配方仍以服务器返回的这条记录为准。</p>
@@ -87,18 +90,26 @@
           :disabled="removalBusy || savingArchive" @click="confirmRemoval">{{ removalBusy ? '正在移除…' : '确认移除这条记录' }}</button>
       </template>
     </el-dialog>
+    <ExperimentWorkspaceHandoff v-if="studio.capabilities?.engine==='basic'" :key="'handoff:'+studio.workspaceEpoch"
+      :jobs="studio.jobs" :connected="studio.connected" :read-exact="studio.loadJob" />
     <ExperimentComparison v-if="comparisonOpen" ref="comparisonPanel" />
     <section ref="indexPanel" class="s-panel s-experiments" aria-label="实验索引" tabindex="-1">
       <div class="s-section-heading"><h2>工作区实验</h2><span class="s-muted" role="status">{{ filtered.length }} 条匹配 · {{ studio.pending.length }} 条进行中</span></div>
       <div class="s-experiment-filters">
         <label class="s-field">搜索编号或数据集<input type="search" v-model.trim="query" maxlength="128" placeholder="实验编号、数据集名称" aria-describedby="experiment-search-help" /></label>
         <label class="s-field">实验类型<select v-model="kind"><option value="">全部</option><option value="discover">结构发现</option><option value="generate">数据生成</option></select></label>
-        <label class="s-field">状态<select v-model="status"><option value="">全部</option><option v-for="(name, key) in statuses" :key="key" :value="key">{{ name }}</option></select></label>
+        <label class="s-field">状态<select v-model="status" aria-label="状态"><option value="">全部</option><option v-for="(name, key) in statuses" :key="key" :value="key">{{ name }}</option></select></label>
         <label class="s-field">数据集<select v-model="dataset"><option value="">所有数据</option><option v-for="data in studio.datasets" :key="data.id" :value="data.id">{{ data.name }}</option></select></label>
       </div>
       <div class="s-index-controls">
         <label class="s-field">排序
-          <select v-model="sort"><option value="newest">最新创建</option><option value="oldest">最早创建</option><option value="active">进行中优先</option></select>
+          <select v-model="sort" aria-label="排序"><option value="newest">最新创建</option><option value="oldest">最早创建</option><option value="active">进行中优先</option></select>
+        </label>
+        <label class="s-field">每页数量<select v-model.number="pageSize">
+          <option v-for="size in PAGE_SIZES" :key="size" :value="size">{{ size }} 条</option>
+        </select></label>
+        <label v-if="visibleTags.length" class="s-field">个人实验标签
+          <select v-model="annotationTag"><option value="">全部标签</option><option v-for="tag in visibleTags" :key="tag.id" :value="tag.id">{{ tag.label }}（{{ tag.count }}）</option></select>
         </label>
         <p v-if="sourceFilter" class="s-source-chip">
           同源生成 · <RouterLink :to="jobLocation(sourceFilter)"><code>{{ sourceFilter }}</code></RouterLink>
@@ -106,6 +117,7 @@
         </p>
         <button v-if="hasFilters" type="button" class="s-button small" @click="resetFilters">清空筛选</button>
       </div>
+      <ExperimentIndexReview :safe-link="safeIndexLink" :rows="filtered" :connected="studio.connected" />
       <p id="experiment-search-help" class="s-muted s-index-note">可用空格组合关键词，例如数据集名和实验编号。较早记录不一定出现在列表中，可按完整编号查询。</p>
       <form class="s-actions s-experiment-lookup" @submit.prevent="lookup">
         <label class="s-field">打开旧实验<input ref="lookupField" v-model.trim="lookupId" maxlength="2048" placeholder="粘贴实验编号" aria-describedby="exact-experiment-help" /></label>
@@ -118,17 +130,24 @@
       <p v-else-if="!filtered.length" class="s-muted">{{ sourceFilter
         ? '近期列表没有匹配的同源生成记录。可按完整编号查找更早的实验。'
         : studio.jobs.length ? '没有匹配的记录，试试清空筛选。' : '这里还没有实验，先导入数据并运行结构发现。' }}</p>
-      <ul v-else class="s-experiment-list">
-        <li v-for="job in filtered.slice(0, limit)" :key="job.id">
+      <ul v-else ref="indexList" class="s-experiment-list" tabindex="-1" aria-label="本页实验记录">
+        <li v-for="job in pageData.items" :key="job.id">
           <RouterLink :to="jobLocation(job.id)" @click="rememberTrigger" :aria-current="selectedId === job.id ? 'true' : undefined">
             <span><strong>{{ typeLabel(job.kind) }} · {{ experimentDataset(job) }}</strong><small>{{ job.id }}</small>
-              <small v-if="job.kind === 'generate' && isJobId(job.config.discovery_id)">来源：{{ job.config.discovery_id }}</small></span>
+              <small v-if="job.kind === 'generate' && isJobId(job.config.discovery_id)">来源：{{ job.config.discovery_id }}</small>
+              <small v-if="tagsFor(job).length" class="review-index-tags">我的标签：{{ tagsFor(job).join(' · ') }}</small></span>
             <span><b>{{ statuses[job.status] }}</b><small>{{ timestamp(job.created) }}</small></span>
           </RouterLink>
         </li>
       </ul>
-      <p v-if="filtered.length" class="s-muted s-index-note">已显示 {{ Math.min(limit, filtered.length) }} / {{ filtered.length }} 条匹配记录</p>
-      <button v-if="filtered.length > limit" class="s-button small" type="button" @click="limit += 20">显示更多记录</button>
+      <p v-if="filtered.length" class="s-muted s-index-note" role="status">已显示 {{ pageData.items.length }} / {{ filtered.length }} 条匹配记录<span v-if="pageData.pages>1"> · 第 {{ pageData.first }}–{{ pageData.last }} 条</span></p>
+      <nav v-if="pageData.pages>1" aria-label="实验列表分页" class="s-actions experiment-pagination">
+        <button type="button" class="s-button small" :disabled="pageData.page===1" @click="turnPage(1)">首页</button>
+        <button type="button" class="s-button small" :disabled="pageData.page===1" @click="turnPage(pageData.page-1)">上一页</button>
+        <span>第 {{ pageData.page }} / {{ pageData.pages }} 页</span>
+        <button type="button" class="s-button small" :disabled="pageData.page===pageData.pages" @click="turnPage(pageData.page+1)">下一页</button>
+        <button type="button" class="s-button small" :disabled="pageData.page===pageData.pages" @click="turnPage(pageData.pages)">末页</button>
+      </nav>
     </section>
 
   </div>
@@ -138,16 +157,23 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import JobStatus from '../../components/studio/JobStatus.vue'
+import ExperimentWorkspaceHandoff from '../../components/studio/ExperimentWorkspaceHandoff.vue'
+import ExperimentIndexReview from '../../components/studio/ExperimentIndexReview.vue'
 import ExperimentComparison from '../../components/studio/ExperimentComparison.vue'
 import ExperimentReplay from '../../components/studio/ExperimentReplay.vue'
+import ExperimentAnnotations from '../../components/studio/ExperimentAnnotations.vue'
+import BasicSeedSensitivity from '../../components/studio/BasicSeedSensitivity.vue'
 import { useStudioStore } from '../../stores/studio'
 import { jobDatasetId, isJobId } from '../../utils/studioLineage.mjs'
 import { indexExperiments } from '../../utils/experimentIndex.mjs'
+import { PAGE_SIZES, INDEX_QUERY_KEYS, experimentIndexLink, readExperimentIndexLink, indexPage } from '../../utils/experimentIndexReview.mjs'
 import { exactExperimentInput, portableRecipe } from '../../utils/experimentHandoff.mjs'
+import { browserStore } from '../../utils/studioRecords.mjs'
+import { ANNOTATIONS_KEY, annotationProcess, annotationIdentity, identityEqual, annotationMap, matchingAnnotation, replaceAnnotation, tagKey } from '../../utils/experimentAnnotations.mjs'
 import { comparisonQuery, comparisonKeys } from '../../utils/experimentComparison.mjs'
 const studio = useStudioStore(), route = useRoute(), router = useRouter()
 const statuses = { queued: '排队', running: '运行中', completed: '已完成', failed: '未完成' }
-const query = ref(''), kind = ref(''), status = ref(''), dataset = ref(''), limit = ref(20), sort = ref('newest')
+const query = ref(''), kind = ref(''), status = ref(''), dataset = ref(''), pageSize = ref(20), page = ref(1), sort = ref('newest'), indexList=ref(null)
 const lookupId = ref(''), detailBusy = ref(false), detailError = ref(''), detailPanel = ref(null), lookupField = ref(null), retryable = ref(false)
 const removalOpen = ref(false), removalPreview = ref(null), removalLoading = ref(false), removalBusy = ref(false)
 const archiveNotice = ref(''), savingArchive = ref(false), removalError = ref(''), removalNotice = ref('')
@@ -157,6 +183,33 @@ let controller, copySequence = 0, entryTrigger = null, focusSequence = 0
 const selectedId = computed(() => typeof route.query.job === 'string' ? route.query.job : '')
 const selectedRemoved = computed(() => studio.removedJobs.has(selectedId.value))
 const record = computed(() => selectedRemoved.value ? null : studio.jobs.find(j => j.id === selectedId.value) ?? (retained.value?.id === selectedId.value ? retained.value : null))
+const localAnnotationProcess = computed(() => studio.connected ? annotationProcess(studio.capabilities) : '')
+const annotations = ref([]), annotationTag = ref('')
+const annotationIdentityForDetail = computed(() => annotationIdentity(record.value))
+watch([localAnnotationProcess, () => studio.workspaceEpoch], ([process]) => {
+  annotations.value = annotationMap(browserStore('sessionStorage',ANNOTATIONS_KEY),process)
+  annotationTag.value = ''
+}, {immediate:true})
+const tagsFor = job => matchingAnnotation(annotations.value,job)?.tags || []
+function writeAnnotation(key, value) {
+  const process=localAnnotationProcess.value
+  if (!process || !identityEqual(key,annotationIdentityForDetail.value)) return false
+  const next=replaceAnnotation(annotations.value,key,value)
+  const text=JSON.stringify({process,items:next})
+  browserStore('sessionStorage',ANNOTATIONS_KEY,text)
+  if(browserStore('sessionStorage',ANNOTATIONS_KEY)!==text)return false
+  annotations.value=next
+  return true
+}
+const visibleTags=computed(()=>{
+  const found=new Map()
+  for (const job of studio.jobs) for (const label of tagsFor(job)) {
+    const id=tagKey(label), previous=found.get(id)
+    found.set(id,{id,label:previous?.label || label,count:(previous?.count || 0)+1})
+  }
+  return Array.from(found.values()).sort((a,b)=>a.label.localeCompare(b.label,'zh-CN'))
+})
+watch(visibleTags, options=>{ if (!options.some(option=>option.id===annotationTag.value)) annotationTag.value='' })
 const sourceId = computed(() => record.value?.kind === 'generate' && isJobId(record.value.config.discovery_id) ? record.value.config.discovery_id : '')
 const sourceDatasetVisible = computed(() => studio.datasets.some(d => d.id === jobDatasetId(record.value, studio.jobs)))
 const canOpen = computed(() => record.value?.kind === 'generate' && record.value.status === 'completed' || sourceDatasetVisible.value)
@@ -166,10 +219,28 @@ const configPreview = computed(() => JSON.stringify(recipeArtifact.value?.config
 const lookupCandidate = computed(() => exactExperimentInput(lookupId.value, window.location.origin, router.resolve({ name: 'experiments' }).href))
 const sourceFilter = computed(() => isJobId(route.query.source) ? route.query.source : '')
 const lineageFilterForDetail = computed(() => record.value?.kind === 'discover' ? record.value.id : sourceId.value)
-const hasFilters = computed(() => Boolean(query.value || kind.value || status.value || dataset.value || sourceFilter.value || sort.value !== 'newest'))
+const hasFilters = computed(() => Boolean(query.value || kind.value || status.value || dataset.value || sourceFilter.value || annotationTag.value || sort.value !== 'newest'))
 const filtered = computed(() => indexExperiments(studio.jobs, studio.datasets, {
   query: query.value, kind: kind.value, status: status.value, dataset: dataset.value, source: sourceFilter.value, sort: sort.value,
-}))
+}).filter(job=>!annotationTag.value || tagsFor(job).some(tag=>tagKey(tag)===annotationTag.value)))
+const pageData=computed(()=>indexPage(filtered.value,page.value,pageSize.value))
+const safeIndexLink=computed(()=>{
+  const query=experimentIndexLink({kind:kind.value,status:status.value,sort:sort.value,pageSize:pageSize.value})
+  return new URL(router.resolve({name:'experiments',query}).href,window.location.origin).href
+})
+async function turnPage(next){
+  if(next===pageData.value.page || next<1 || next>pageData.value.pages)return
+  page.value=next
+  await nextTick()
+  indexList.value?.focus()
+}
+const indexLinkSignal=computed(()=>JSON.stringify(readExperimentIndexLink(route.query)))
+watch(indexLinkSignal,text=>{
+  const parsed=JSON.parse(text)
+  if(!parsed)return
+  kind.value=parsed.kind;status.value=parsed.status;sort.value=parsed.sort;pageSize.value=parsed.pageSize
+  page.value=1
+},{immediate:true})
 const comparisonState = computed(() => comparisonQuery(route.query))
 const comparisonOpen = computed(() => comparisonState.value.open)
 const canCompare = computed(() => record.value?.kind === 'generate' && record.value.status === 'completed' && Boolean(sourceId.value))
@@ -178,14 +249,17 @@ const restQuery = keys => Object.fromEntries(Object.entries(route.query).filter(
 const closeDetailLocation = computed(() => ({ name: 'experiments', query: restQuery(['job']) }))
 const jobLocation = id => ({ name: 'experiments', query: { ...route.query, job: id } })
 function clearLocalFilters() {
-  query.value = ''; kind.value = ''; status.value = ''; dataset.value = ''; sort.value = 'newest'
+  query.value = ''; kind.value = ''; status.value = ''; dataset.value = ''; sort.value = 'newest'; annotationTag.value = ''
 }
 function removeSource() { return router.replace({ name: 'experiments', query: restQuery(['source']) }) }
-function resetFilters() { clearLocalFilters(); if (sourceFilter.value) removeSource() }
+function resetFilters() {
+  clearLocalFilters()
+  if(sourceFilter.value||route.query.indexView) router.replace({ name:'experiments',query:restQuery(['source',...INDEX_QUERY_KEYS]) })
+}
 async function showRelated() {
   if (!isJobId(lineageFilterForDetail.value)) return
   clearLocalFilters()
-  await router.push({ name: 'experiments', query: { ...restQuery(['job']), source: lineageFilterForDetail.value } })
+  await router.push({ name: 'experiments', query: { ...restQuery(['job',...INDEX_QUERY_KEYS]), source: lineageFilterForDetail.value } })
   await nextTick(); indexPanel.value?.focus()
 }
 async function openComparison() {
@@ -330,7 +404,8 @@ async function getDetails(force = true) {
     }
   } finally { if (!request.signal.aborted) detailBusy.value = false }
 }
-watch([query, kind, status, dataset, sourceFilter, sort], () => { limit.value = 20 })
+watch([query,kind,status,dataset,sourceFilter,sort,annotationTag,pageSize],()=>{page.value=1})
+watch(()=>pageData.value.pages,n=>{if(page.value>n)page.value=n})
 watch([selectedId, selectedRemoved, () => studio.connected, () => studio.workspaceEpoch], () => getDetails(false), { immediate: true })
 watch([selectedId, () => studio.workspaceEpoch], () => { removalOpen.value = false; closeRemoval(); copySequence++; copyNotice.value = ''; manualLink.value = ''; replayOpen.value = false })
 watch(selectedId, async (id, prior) => {
@@ -351,6 +426,7 @@ onBeforeUnmount(() => { removalOpen.value = false; closeRemoval(); controller?.a
 </script>
 
 <style scoped>
+.review-index-tags{overflow-wrap:anywhere;color:#3d6952}
 .s-experiment-detail + .s-experiments,.s-experiment-detail + .s-comparison,.s-comparison + .s-experiments { margin-top: 20px; }
 .lifecycle-capacity{margin-bottom:16px}
 .lifecycle-capacity h2,.lifecycle-capacity p{margin:0 0 6px}
@@ -380,4 +456,5 @@ onBeforeUnmount(() => { removalOpen.value = false; closeRemoval(); controller?.a
 .s-experiment-detail details { margin: 16px 0; }
 .s-experiment-detail pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px; background: #f1f5ef; border-radius: 6px; }
 @media (max-width: 720px) { .s-experiment-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.s-experiment-list:focus-visible{outline:2px solid #176a54;outline-offset:3px}.experiment-pagination{gap:6px 9px;flex-wrap:wrap}.experiment-pagination button{min-height:42px}.experiment-pagination span{font-size:.85rem;color:#345849}
 </style>

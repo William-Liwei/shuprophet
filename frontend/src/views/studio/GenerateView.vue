@@ -1,5 +1,24 @@
 <template>
   <div class="s-page"><div class="s-page-heading"><div><p class="s-eyebrow">02 / GENERATE</p><h1>创造你需要，尚未拥有的数据。</h1><p>基于已发现的结构构建候选样本，让数据扩充成为可验证的实验。</p></div><span class="s-engine-label"><span class="s-dot"></span>鼠先知引擎</span></div>
+    <section v-if="unconfirmed" class="s-panel s-generation-receipt" aria-label="待核对的生成回执">
+      <div class="s-section-heading"><div><span class="s-eyebrow">EXACT GENERATION RECEIPT</span><h2>待核对的生成回执</h2></div></div>
+      <p>原结构 <code>{{ unconfirmed.recipe.discovery_id }}</code> · {{ unconfirmed.recipe.count }} 个窗口 · 种子 {{ unconfirmed.recipe.seed }} · 幅度 {{ unconfirmed.recipe.strength }} · {{ unconfirmed.recipe.target === null ? '整体分布' : '模式 ID ' + unconfirmed.recipe.target }}</p>
+      <p class="receipt-status" role="status">{{ receiptMessage }}</p>
+      <p v-if="!persisted" class="s-amber">浏览器无法保存此回执；请在此标签页停留直到核对完成。</p>
+      <p class="s-muted">修改下方配方不会更改此次请求。请先只查结果，或对原请求安全重试。相同回执最多生成一次，不会占用第二个实验名额。</p>
+      <div class="s-actions">
+        <button type="button" class="s-button small" :disabled="busy || !canResolveReceipt" @click="resolveReceipt(false)">只查回执，不生成</button>
+        <button type="button" class="s-button small" :disabled="busy || !canResolveReceipt || receiptTerminal" @click="resolveReceipt(true)">按原请求安全重试</button>
+        <button type="button" class="s-button small" :disabled="busy" @click="receiptTerminal ? discardReceipt() : discardPrompt = true">{{ receiptTerminal ? '清除这条回执' : '停止追踪此回执' }}</button>
+      </div>
+      <div v-if="discardPrompt" class="receipt-discard">
+        <p>停止追踪不取消后台实验。若原请求已成功，之后开始新实验会另占名额；建议先查回执。</p>
+        <div class="s-actions"><button type="button" class="s-button small" @click="discardPrompt = false">继续保留</button><button type="button" class="s-button small" @click="discardReceipt">确认停止追踪</button></div>
+      </div>
+    </section>
+    <aside v-if="confirmedReceipt" class="s-panel s-generation-receipt" role="status">
+      已核对生成记录 <RouterLink :to="runLink(confirmedReceipt)">{{ confirmedReceipt.id }} →</RouterLink>。再次提交将开启新的实验。
+    </aside>
     <div v-if="draft.requested && !pinned" class="s-panel s-empty" aria-label="载入配方链接">
       <el-icon><MagicStick /></el-icon><h3>按链接载入生成配方</h3>
       <p v-if="draftError || draft.error" role="status">{{ draftError || draft.error }}</p>
@@ -44,6 +63,7 @@
           <button v-if="recipe.work.exceeded && recipe.work.maxWindows >= 8" type="button" class="s-button small"
             @click="count = recipe.work.maxWindows">改为 {{ recipe.work.maxWindows }} 个窗口</button>
         </div>
+        <BasicTemplateSupply v-if="guide.basic" :source="source" :target="target" :count="recipe.payload ? count : undefined" />
         <div class="s-sampling-guide" aria-label="生成试跑建议">
           <p v-if="guide.available !== null">这个目标记录了 <strong>{{ number(guide.available) }}</strong> 个可用训练窗口。</p>
           <p v-else>尚未记录此目标的可用训练窗口数，不把缺失当成零。</p>
@@ -80,7 +100,8 @@
           <p v-if="draftNotice" role="status" class="s-muted">{{ draftNotice }}</p>
           <label v-if="manualDraftLink" class="s-field">手动复制配方链接<input :value="manualDraftLink" readonly @focus="$event.target.select()" /></label>
         </details>
-        <button class="s-button primary full" :disabled="busy || running || !recipe.payload || !studio.connected" type="submit"><el-icon><MagicStick /></el-icon>{{ running ? '鼠先知引擎正在生成…' : '生成并验证数据' }}</button>
+        <p v-if="receiptStartError" class="s-amber" role="alert">{{ receiptStartError }}</p>
+        <button class="s-button primary full" :disabled="busy || running || unconfirmed || !recipe.payload || !studio.connected" type="submit"><el-icon><MagicStick /></el-icon>{{ running ? '鼠先知引擎正在生成…' : '生成并验证数据' }}</button>
       </form>
     <div class="s-generation-explainer">
       <section class="s-panel s-generate-story"><span class="s-eyebrow">STRUCTURE-AWARE AUGMENTATION</span><h2>补足覆盖，<br />不止于增加数量。</h2>
@@ -130,6 +151,8 @@
             <li v-for="row in visibleSamples" :key="row.key"><strong>{{ sampleName(row) }}</strong> · {{ row.valid }} / {{ row.steps }} 有效步 ·
               原始范围 {{ number(row.min) }} ～ {{ number(row.max) }}</li>
           </ul>
+          <GenerationSampleSteps v-if="visibleSamples.length" :key="activeRun.id"
+            :series="visibleSamples" :channel="channel" :variable="columns[channel]?.name || '当前变量'" @marker="sampleMarker=$event" />
           <p class="s-chart-note">每类最多预览前 24 个窗口。同一变量切换窗口时保留同一纵轴；缺失步留空，不当作 0。窗口是独立示例，不拼接时间轴，也不能代替评估报告。</p>
         </template>
       </template>
@@ -142,6 +165,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { MagicStick, InfoFilled } from '@element-plus/icons-vue'
 import { useStudioStore } from '../../stores/studio'
 import StudioChart from '../../components/studio/StudioChart.vue'
+import GenerationSampleSteps from '../../components/studio/GenerationSampleSteps.vue'
+import BasicTemplateSupply from '../../components/studio/BasicTemplateSupply.vue'
 import JobStatus from '../../components/studio/JobStatus.vue'
 import { lines, number, percent } from '../../components/studio/chartOptions'
 import { channelOf, columnsOf, displayCount, measure, record } from '../../components/studio/experimentEvidence.mjs'
@@ -152,6 +177,8 @@ import { generationGuidance } from '../../utils/generationGuidance.mjs'
 import { displayedGenerationWindows, generationPreviewChoices } from '../../utils/generationPreviewChoices.mjs'
 import { inProgress, pickSourceRun, scopedGenerationRuns } from '../../utils/generationRunHistory.mjs'
 import { isJobId } from '../../utils/studioLineage.mjs'
+import { browserStore } from '../../utils/studioRecords.mjs'
+import { RECEIPT_KEY, newGenerationReceipt, receiptCapability, storedGenerationReceipt } from '../../utils/generationReceipt.mjs'
 const studio = useStudioStore(), route = useRoute(), router = useRouter(), count = ref(96), seed = ref(42), strength = ref(0.08), target = ref('all'), busy = ref(false), channel = ref(0)
 const draft = computed(() => parseGenerationDraft(route.query))
 const pinned = ref(null), draftLoading = ref(false), draftError = ref(''), draftNotice = ref(''), manualDraftLink = ref('')
@@ -254,7 +281,7 @@ watch([() => route.query.target, () => studio.selectedId, () => source.value?.id
 }, { immediate: true })
 function chooseSource(id) { studio.discoveryId = id }
 const jobLabels = { queued: '排队', running: '运行中', completed: '已完成', failed: '未完成' }
-const visibleRunId = ref(''), submittedElsewhere = ref(null)
+const visibleRunId = ref(''), submittedElsewhere = ref(null), sampleMarker = ref(null)
 const sourceRuns = computed(() => scopedGenerationRuns(studio.jobs, source.value))
 const activeRun = computed(() => pickSourceRun(sourceRuns.value, visibleRunId.value, studio.generationId))
 const sourceActive = computed(() => sourceRuns.value.find(inProgress))
@@ -263,7 +290,7 @@ const running = computed(() => Boolean(sourceActive.value || otherActive.value))
 const runLink = job => ({ name: 'experiments', query: { job: job.id } })
 watch([() => source.value?.id, () => studio.workspaceEpoch], () => { visibleRunId.value = '' })
 watch(() => studio.workspaceEpoch, () => { submittedElsewhere.value = null })
-watch(() => activeRun.value?.id, () => { channel.value = 0 })
+watch(() => activeRun.value?.id, () => { channel.value = 0; sampleMarker.value = null })
 const result = computed(() => activeRun.value?.status === 'completed' ? record(activeRun.value.result) : null)
 const recordedTarget = computed(() => {
   const mode = activeRun.value?.config.target
@@ -280,11 +307,18 @@ watch([() => activeRun.value?.id, sampleChoices], ([id, picks], prior) => {
   if (wholeNewRun || (!['all','none'].includes(syntheticChoice.value) && !picks.synthetic.some(row => row.key === syntheticChoice.value))) syntheticChoice.value = 'all'
 }, { immediate: true })
 const visibleSamples = computed(() => displayedGenerationWindows(sampleChoices.value, holdoutChoice.value, syntheticChoice.value))
+watch(visibleSamples, items=>{ if(!items.length)sampleMarker.value=null })
 const sampleName = row => `${row.source === 'holdout' ? '留出窗口' : '合成窗口'} ${row.position}`
 const preview = computed(() => {
+  const marker = sampleMarker.value
   const series = visibleSamples.value.map(row => ({
     name: sampleName(row), data: row.data,
     ...(row.source === 'holdout' ? { itemStyle: { color: '#737f75' }, lineStyle: { width: 1.8, type: 'dashed' } } : {}),
+    ...(marker ? {
+      showSymbol:true, showAllSymbol:true, symbolSize:9,
+      symbol:(_,p)=>p.dataIndex+1===marker&&Number.isFinite(row.data[p.dataIndex])?'circle':'none',
+      itemStyle:{ ...(row.source==='holdout'?{color:'#737f75'}:{}), borderColor:'#21204e', borderWidth:2.5 },
+    } : {showSymbol:false}),
   }))
   const size = Math.max(0, ...series.map(s => s.data.length))
   if (!size) return null
@@ -292,22 +326,87 @@ const preview = computed(() => {
   const [min, max] = sampleChoices.value.domain
   return { ...chart, yAxis: { ...chart.yAxis, min, max } }
 })
+const storedReceipt = () => storedGenerationReceipt(browserStore('sessionStorage', RECEIPT_KEY))
+const unconfirmed = ref(storedReceipt()), confirmedReceipt = ref(null), persisted = ref(Boolean(unconfirmed.value))
+const receiptState = ref('unknown'), discardPrompt = ref(false), receiptStartError = ref('')
+const receiptProcess = computed(() => receiptCapability(studio.capabilities))
+const processChanged = computed(() => Boolean(unconfirmed.value && studio.connected && receiptProcess.value !== unconfirmed.value.process))
+const canResolveReceipt = computed(() => Boolean(unconfirmed.value && studio.connected && !processChanged.value))
+const receiptEnd = new Set(['restarted','expired','removed','source-missing','invalid','mismatch'])
+const receiptTerminal = computed(() => processChanged.value || receiptEnd.has(receiptState.value))
+const receiptLabels = {
+  unknown: '还不知道服务器是否已完成此请求。请先核对，不要用新配方重复提交。',
+  checking: '正在只查回执，不会发起生成…',
+  running: '正在提交同一个请求；即使上次已经成功，也只会返回原记录…',
+  missing: '这次只读核对时未找到完成记录。仍可按原回执安全重试。',
+  limited: '当前实验名额已用完；腾出名额后可以继续按原请求重试。',
+  'journal-full': '回执暂时已满，未生成新实验。可稍后重试。',
+  restarted: '本地引擎会话已经更换，不能用新会话解释旧请求；不会自动重新生成。',
+  expired: '核对期已过；不会提交旧回执。若要重新开始，先检查实验记录。',
+  removed: '此请求曾生成的实验已被移除；不会重新创建。',
+  'source-missing': '原结构已不可用，不会换成其他来源重跑。',
+  invalid: '引擎拒绝了此次配方或回执，没有生成新实验。',
+  mismatch: '回执内容与原请求不符，不能按这个编号重跑。',
+}
+const receiptMessage = computed(() => receiptLabels[processChanged.value ? 'restarted' : receiptState.value] || receiptLabels.unknown)
+function keepReceipt(value) {
+  unconfirmed.value = value
+  browserStore('sessionStorage', RECEIPT_KEY, JSON.stringify(value))
+  persisted.value = storedReceipt()?.id === value.id
+}
+function discardReceipt() {
+  if (storedReceipt()?.id === unconfirmed.value?.id) browserStore('sessionStorage', RECEIPT_KEY, null)
+  unconfirmed.value = null; discardPrompt.value = false; receiptState.value = 'unknown'
+}
+watch(() => studio.workspaceEpoch, () => { unconfirmed.value = null; confirmedReceipt.value = null; discardPrompt.value = false; receiptState.value = 'unknown' })
+function reportSubmitted(submitted) {
+  if (scopedGenerationRuns([submitted], source.value).length) visibleRunId.value = submitted.id
+  else if (isJobId(submitted?.id)) submittedElsewhere.value = submitted
+}
+async function resolveReceipt(resume, initial = false) {
+  const envelope = unconfirmed.value, workspace = studio.workspaceEpoch
+  if (!envelope || busy.value || !canResolveReceipt.value || (resume && receiptTerminal.value)) return
+  busy.value = true; discardPrompt.value = false
+  receiptState.value = resume ? 'running' : 'checking'
+  try {
+    const result = await studio.resolveGenerationReceipt(envelope, resume)
+    if (workspace !== studio.workspaceEpoch || envelope.id !== unconfirmed.value?.id) return
+    if (result.job) {
+      discardReceipt()
+      // Normal successful submissions keep the existing presentation; recovered
+      // results show an explicit link, even when another source is active.
+      if (!initial) confirmedReceipt.value = result.job
+      reportSubmitted(result.job)
+    } else receiptState.value = result.state
+  } catch (err) {
+    if (workspace === studio.workspaceEpoch && envelope.id === unconfirmed.value?.id) {
+      receiptState.value = err.response?.status === 409 ? 'mismatch' : err.response?.status === 400 ? 'invalid' : 'unknown'
+    }
+  } finally { busy.value = false }
+}
 async function run() {
   const { payload } = recipe.value
-  if (busy.value || running.value || !payload || !studio.connected) return
+  if (busy.value || running.value || unconfirmed.value || !payload || !studio.connected) return
+  submittedElsewhere.value = null; confirmedReceipt.value = null; receiptStartError.value = ''
+  if (receiptProcess.value) {
+    const envelope = newGenerationReceipt(receiptProcess.value, payload)
+    if (!envelope) { receiptStartError.value = '无法建立本机回执，未提交生成。请刷新后再试。'; return }
+    keepReceipt(envelope)
+    return resolveReceipt(true, true)
+  }
   const workspace = studio.workspaceEpoch
-  submittedElsewhere.value = null
   busy.value = true
   try {
     const submitted = await studio.submit('generate', payload)
-    if (workspace !== studio.workspaceEpoch) return
-    if (scopedGenerationRuns([submitted], source.value).length) visibleRunId.value = submitted.id
-    else if (isJobId(submitted?.id)) submittedElsewhere.value = submitted
+    if (workspace === studio.workspaceEpoch) reportSubmitted(submitted)
   } catch { /* Store banner */ } finally { busy.value = false }
 }
 </script>
 
 <style scoped>
+.s-generation-receipt{margin-bottom:18px;overflow-wrap:anywhere;border-inline-start:3px solid var(--s-accent,#4b8c6e)}
+.receipt-discard{margin-top:12px;padding:10px;border:1px solid #dfc49c;border-radius:8px}
+.s-generation-receipt .s-actions{flex-wrap:wrap}
 .s-work-estimate{border:1px solid #d6e6da;border-radius:9px;padding:10px 12px;background:#f5faf5}
 .s-work-estimate p{margin:0;color:#234634}.s-work-estimate small{display:block;color:#506958}
 .s-work-estimate button{margin-top:8px}

@@ -87,6 +87,7 @@
     );
     const figure=el('figure');
     const chart=doc.importNode(get('wave'),true);
+    chart.querySelector('#alarm-track')?.remove();
     const legend=el('figcaption');
     legend.append(el('span',text('legend-a')));
     if (!get('legend-extra').hidden) legend.append(el('span',text('legend-b')));

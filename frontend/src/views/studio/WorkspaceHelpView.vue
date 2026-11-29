@@ -18,12 +18,14 @@
       </div>
     </section>
     <WorkspaceGuide />
+    <WorkspaceBrowserReadiness ref="browserReadiness" />
     <section class="s-panel" aria-labelledby="help-diagnostics">
       <h2 id="help-diagnostics">连接报告</h2>
       <p class="s-muted">可复制给管理员辨别是浏览器信号还是引擎状态。不会包含访问地址、令牌、文件名或实验编号。</p>
       <pre ref="diagnostics">{{ summary }}</pre>
       <button type="button" class="s-button small" @click="copyDiagnostic">复制连接报告</button>
       <p v-if="diagnosticNote" role="status" class="s-muted">{{ diagnosticNote }}</p>
+      <p class="s-muted">连接正常但无法保存或下载？<a href="#browser-readiness" @click="browserReadiness?.reveal()">检查浏览器本机能力</a></p>
     </section>
     <section class="s-panel" aria-labelledby="help-commands">
       <h2 id="help-commands">在自己的电脑上运行</h2>
@@ -72,6 +74,7 @@
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import { useStudioStore } from '../../stores/studio'
 import WorkspaceGuide from '../../components/studio/WorkspaceGuide.vue'
+import WorkspaceBrowserReadiness from '../../components/studio/WorkspaceBrowserReadiness.vue'
 import WorkspacePreferences from '../../components/studio/WorkspacePreferences.vue'
 import { START_COMMANDS } from '../../utils/workspaceHelp.mjs'
 
@@ -82,7 +85,7 @@ import { supportSummary } from '../../utils/workspaceConnection.mjs'
 const studio = useStudioStore(), route = useRoute()
 const { activeShortcut } = inject('workspace-preferences')
 const { pins, favoritePages, pinStatus, updatePin } = inject('workspace-pins')
-const pinChoice=ref(''), pinPicker=ref(null)
+const pinChoice=ref(''), pinPicker=ref(null), browserReadiness=ref(null)
 const pinnable=computed(()=>workspaceDestinations.filter(item=>!pins.value.includes(item.path)))
 watch(pinnable,items=>{if (pinChoice.value && !items.some(item=>item.path===pinChoice.value)) pinChoice.value=''})
 async function movePin(command,path,event){
@@ -102,8 +105,9 @@ async function removePin(path){
   pinPicker.value?.focus()
 }
 watch(()=>route.hash,async hash=>{
-  if(['#workspace-pins','#workspace-preferences'].includes(hash)){
+  if(['#workspace-pins','#workspace-preferences','#browser-readiness'].includes(hash)){
     await nextTick()
+    if(hash==='#browser-readiness') browserReadiness.value?.reveal()
     requestAnimationFrame(()=>document.getElementById(hash.slice(1))?.scrollIntoView({block:'start'}))
   }
 },{immediate:true})
