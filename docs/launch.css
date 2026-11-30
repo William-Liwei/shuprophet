@@ -171,3 +171,77 @@ html[lang=en] .keynote-hero h1{font-size:clamp(2.85rem,7.2vw,8rem)}
 .cue-handheld{display:none}
 @media (pointer:coarse),(max-width:740px){.cue-desktop{display:none}.cue-handheld{display:inline}}
 @media(max-height:515px){.keynote-scroll-cue{bottom:7px}}
+
+/* A single native scroll surface: mobile swipes and wheel momentum are never
+   trapped inside a chapter. Long, expanded content is still fully reachable. */
+.deck-ready.native-deck #main{display:block;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior-y:contain}
+.deck-ready.native-deck #main>.deck-chapter{height:auto;min-height:100%;overflow:visible;scroll-snap-align:start;scroll-snap-stop:always;scroll-margin:0}
+.deck-ready.native-deck #main>.keynote-hero{height:100%;overflow:hidden}
+.deck-ready.native-deck #main :is(section,details)[id]{scroll-margin-top:0}
+.native-deck .lab-extras{border-top:1px solid #354e61;margin-top:13px}
+.native-deck .lab-extras>summary{min-height:44px;padding:10px 0;cursor:pointer;color:#dedffd;font-weight:640}
+.native-deck .lab-extras:not([open])>summary{margin-bottom:-7px}
+.native-deck .lab-extras .point-inspector,.native-deck .lab-extras .alarm-lab{margin-top:9px}
+.native-deck .lab .chart-scope{margin-top:.5rem}
+@media(max-width:740px){
+ .deck-ready.native-deck .deck-chapter.lab{padding-block:17px}
+ .native-deck .lab-wrap{gap:12px}
+ .native-deck .lab-intro .eyebrow{margin-bottom:6px}
+ .native-deck .lab-intro h2{font-size:clamp(1.65rem,7.1vw,2rem);letter-spacing:-.055em}
+ .native-deck .lab-intro h2 br{display:none}
+ .native-deck .lab-intro>p:not(.eyebrow){margin-top:6px;font-size:.9rem;max-width:none}
+ .native-deck .lab-intro .switch{margin-top:10px}
+ .native-deck .console{padding:12px}
+ .native-deck .console .chart-scope,.native-deck .console .metric-scope{font-size:.82rem;line-height:1.4}
+}
+@media print{
+ .deck-ready.native-deck #main,.deck-ready.native-deck #main>.deck-chapter{height:auto;overflow:visible}
+ .deck-ready.native-deck #main{scroll-snap-type:none}
+}
+@media (pointer:coarse),(max-width:740px){
+ .deck-ready.native-deck .deck-chapter.fits-screen{touch-action:pan-x pinch-zoom}
+}
+.chapter-nudges{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;
+ transform:translateX(-50%);z-index:4;display:flex;gap:6px}
+.chapter-nudge{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;
+ border:1px solid #67769b;background:#121a32dc;color:#eef1ff;text-decoration:none;
+ touch-action:manipulation;box-shadow:0 4px 20px #0002}
+.chapter-nudge:hover{background:#29375c;border-color:#b6c5e8}
+html[data-chapter=product] .chapter-nudge,html[data-chapter=evidence] .chapter-nudge{
+ background:#f3f6f6ee;border-color:#697d8e;color:#10253a}
+html[data-chapter=product] .chapter-nudge:hover,html[data-chapter=evidence] .chapter-nudge:hover{background:#dce9f4}
+@media print{.chapter-nudges{display:none!important}}
+
+/* Shared keynote palette and a distinct closing signature. */
+.deck-ready.native-deck .deck-chapter.lab,.deck-ready.native-deck .deck-chapter.start{
+ background:radial-gradient(ellipse at 85% 25%,#192949 0%,#111a31 47%,#0c1426 100%)}
+.deck-ready.native-deck .deck-chapter.story{background:#eff2f9;color:#142039}
+.deck-ready.native-deck .deck-chapter.evidence{background:#e6edf8;color:#142039}
+.deck-ready.native-deck :is(.story,.evidence) .eyebrow{color:#324ca3}
+.deck-ready.native-deck .console{background:#111c33;border-color:#43547a}
+.deck-ready.native-deck .lab .console:focus-within{border-color:#8193ca}
+.native-deck .lab-extras{border-color:#34446b}
+.deck-ready.native-deck #main>#start{display:flex;flex-direction:column;gap:31px;
+ padding-bottom:max(76px,calc(env(safe-area-inset-bottom) + 66px))}
+.deck-ready.native-deck #start .start-wrap{flex:1;align-content:center}
+.deck-ready.native-deck .deck-chapter.start footer.launch-credits{
+ margin-top:auto;background:none;border-top:1px solid #344465;display:flex;justify-content:space-between;align-items:center;
+ gap:12px;padding:16px 0 0;color:#acbada}
+.credits-brand{display:grid;gap:2px;line-height:1.35;min-width:0;font-size:.85rem}
+.credits-brand strong{color:#f1f4ff;font-weight:740;font-size:.96rem}
+.credits-issues{display:inline-flex;min-height:44px;align-items:center;gap:.48rem;white-space:nowrap;
+ color:#dbe5ff;border:1px solid #53678f;border-radius:999px;padding:8px 13px;font-size:.88rem}
+.credits-issues:hover{color:#fff;background:#202e4c}
+@media(max-width:740px){.deck-ready.native-deck #main>#start{gap:21px}.deck-ready.native-deck .deck-chapter.start footer.launch-credits{padding-top:12px}}
+.terminal-details{min-width:0}
+.terminal-details>summary{min-height:44px;cursor:pointer;display:list-item;padding:10px 13px;
+ color:#e6eaff;background:#141f3b;border:1px solid #46567d;border-radius:8px;font-size:.93rem}
+.terminal-details[open]>summary{margin-bottom:10px}
+@media(min-width:741px){.terminal-details[open]>summary{background:none;border:0;padding:2px 0;min-height:32px}}
+@media(max-width:740px){
+ .deck-ready.native-deck #main>#start{padding-top:18px;padding-bottom:70px}
+ .deck-ready.native-deck #start .start-wrap{gap:12px}
+ .deck-ready.native-deck #start .start-copy .eyebrow{margin-bottom:10px}
+ .deck-ready.native-deck #start .start-copy p:not(.eyebrow){margin-top:10px}
+ .deck-ready.native-deck #start .start-copy .actions{margin-top:15px}
+}

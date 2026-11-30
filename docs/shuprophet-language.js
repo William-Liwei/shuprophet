@@ -5,6 +5,13 @@ const ShuLocale = (() => {
   const english =
     {
       "deck-start":"Get started",
+      "deck-terminal":"View quick-start commands",
+      "deck-footer-info":"Project information",
+      "deck-footer-project":"Project home",
+      "deck-nudges":"Presentation navigation",
+      "deck-prev-screen":"Previous screen",
+      "deck-next-screen":"Next screen",
+      "deck-extras":"Lab tools: alarm, point inspector and downloads",
       "deck-v2-title":"Find the shape of time",
       "deck-v2-lede":"Find rare conditions, generate candidates, and validate them on a real-data holdout.",
       "deck-v2-context":"A time-series data studio for energy and industry.",

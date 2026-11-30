@@ -10,9 +10,9 @@
   <title>鼠先知 ShuProphet | 看见时序的盲区</title>
   <link rel="icon" type="image/png" href="./shuprophet-logo.png">
   <link rel="stylesheet" href="./shuprophet.css?v=50d79d25">
-  <script src="./shuprophet-language.js?v=keynote-3" defer></script><script src="./shuprophet-demo.js?v=50d79d25" defer></script><script src="./shuprophet-alarm.js?v=50d79d25" defer></script><script src="./shuprophet.js?v=50d79d25" defer></script><script src="./shuprophet-csv.js?v=50d79d25" defer></script><script src="./shuprophet-print.js?v=50d79d25" defer></script><script src="./shuprophet-journeys.js?v=50d79d25" defer></script>
-  <link rel="stylesheet" href="./launch.css?v=3">
-  <script src="./launch.js?v=3" defer></script>
+  <script src="./shuprophet-language.js?v=keynote-4" defer></script><script src="./shuprophet-demo.js?v=50d79d25" defer></script><script src="./shuprophet-alarm.js?v=50d79d25" defer></script><script src="./shuprophet.js?v=50d79d25" defer></script><script src="./shuprophet-csv.js?v=50d79d25" defer></script><script src="./shuprophet-print.js?v=50d79d25" defer></script><script src="./shuprophet-journeys.js?v=50d79d25" defer></script>
+  <link rel="stylesheet" href="./launch.css?v=4">
+  <script src="./launch.js?v=4" defer></script>
 </head>
 <body>
 <a class="skip" href="#main"><span data-copy="skip">跳到主要内容</span></a>
@@ -36,13 +36,9 @@
     <div class="keynote-copy">
       <h1 id="hero-title" tabindex="-1" data-copy="deck-v2-title">读懂时间的形状</h1>
       <p><span data-copy="deck-v2-lede">发现、生成、验证稀有工况。</span><span data-copy="deck-v2-context">为工业与能源而造的时序数据工作台。</span></p>
-      <a class="keynote-cta" href="#workflow" data-open-alarm><span data-copy="deck-v2-cta">运行一次演示</span></a>
+      <a class="keynote-cta" href="#workflow"><span data-copy="deck-v2-cta">运行一次演示</span></a>
     </div>
-    <a class="keynote-scroll-cue" href="#workflow" aria-label="查看交互演示" data-copy-aria="deck-cue-aria">
-      <span class="cue-desktop" data-copy="deck-cue-scroll">向下滚动</span>
-      <span class="cue-handheld" data-copy="deck-cue-swipe">上滑继续</span>
-      <svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M1.5 2l5.5 5.5L12.5 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </a>
+
   </section>
 
   <section class="lab section" data-chapter="workflow" id="workflow" aria-labelledby="lab-title">
@@ -86,6 +82,14 @@
           </svg>
           <figcaption><span><i></i><span id="legend-a">留出窗口</span></span><span id="legend-extra"><i></i><span id="legend-b">生成窗口</span></span><span class="chart-step" id="point-count">48 步样例</span></figcaption>
         </figure>
+        <details class="lab-extras" id="lab-extras" hidden>
+          <summary data-copy="deck-extras">实验工具：告警、采样点与下载</summary>
+        <p class="chart-scope" id="chart-scope">图中只展示一个变量的窗口曲线。</p>
+        <div class="metric-block">
+          <p class="metric" id="metric" aria-live="polite">28 个训练窗口 · 7 个留出窗口 · 64 个生成候选</p>
+          <p class="metric-scope" id="metric-scope"></p>
+        </div>
+        <a class="provenance" href="#boundary"><span data-copy="provenance">内置合成数据 · 基础版预计算输出</span></a>
         <details id="point-inspector" class="point-inspector" hidden>
           <summary id="point-summary">检查单个采样点</summary>
           <div class="point-inner">
@@ -118,12 +122,6 @@
             </div>
           </div>
         </details>
-        <p class="chart-scope" id="chart-scope">图中只展示一个变量的窗口曲线。</p>
-        <div class="metric-block">
-          <p class="metric" id="metric" aria-live="polite">28 个训练窗口 · 7 个留出窗口 · 64 个生成候选</p>
-          <p class="metric-scope" id="metric-scope"></p>
-        </div>
-        <a class="provenance" href="#boundary"><span data-copy="provenance">内置合成数据 · 基础版预计算输出</span></a>
         <details class="lab-share" id="lab-share" hidden>
           <summary><span data-copy="share-summary">分享或返回这个样例视图</span></summary>
           <p class="share-context" id="share-context"></p>
@@ -167,6 +165,7 @@
               <a class="recipe-source" href="https://github.com/William-Liwei/shuprophet/blob/c680e96e253be5de050b8beeec008354c5f636d7/scripts/basic_engine.py"><span data-copy="recipe-code">查看基础版复现源码</span> <svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg></a>
             </section>
           </div>
+        </details>
         </details>
         <noscript><p class="provenance"><span data-copy="no-js">启用 JavaScript 可浏览样例曲线和告警演练。规则示例：连续 3 个采样值达到阈值时，在第 3 步触发；两段样例不是同一时刻，不能据此推断现场准确率。</span></p></noscript>
       </div>
@@ -271,7 +270,9 @@
         <p><span data-copy="start-description">准备 Python 3.11 与 Node.js 22。可用内置样例，也可在本机导入自己的 CSV。</span></p>
         <div class="actions"><a class="btn prime" href="https://github.com/William-Liwei/shuprophet"><span data-copy="start-repo">查看项目仓库</span> <svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg></a><a class="btn hero-link" href="https://github.com/William-Liwei/shuprophet/blob/main/docs/API.md"><span data-copy="start-docs">阅读实验文档</span> <svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></div>
       </div>
-      <div class="terminal">
+      <details class="terminal-details" id="terminal-details">
+        <summary data-copy="deck-terminal">查看快速启动命令</summary>
+        <div class="terminal">
         <div><span><span data-copy="quickstart">快速启动</span></span><button type="button" id="copy" hidden><span data-copy="quick-copy">复制命令</span></button></div>
         <pre id="commands">git clone https://github.com/William-Liwei/shuprophet.git
 cd shuprophet
@@ -282,6 +283,7 @@ python scripts/start_local.py --basic --port 0</pre>
           <pre id="commands-prebuilt">python scripts/start_local.py --skip-setup --basic --port 0</pre>
         </details><span id="copy-status" role="status"></span>
       </div>
+      </details>
       <details class="csv-preflight" id="csv-preflight" hidden>
         <summary><span data-copy="csv-title">先在浏览器检查 CSV 格式</span></summary>
         <div class="csv-preflight-body">
@@ -317,9 +319,27 @@ python scripts/start_local.py --basic --port 0</pre>
         </div>
       </details>
     </div>
+    <footer class="wrap launch-credits" aria-label="项目信息" data-copy-aria="deck-footer-info">
+      <div class="credits-brand">
+        <strong data-copy="footer-brand">鼠先知 ShuProphet</strong>
+        <span data-copy="deck-footer-project">项目主页</span>
+      </div>
+      <a class="credits-issues" href="https://github.com/William-Liwei/shuprophet/issues">
+        <span data-copy="footer-contribute">问题与贡献</span>
+        <svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg>
+      </a>
+    </footer>
   </section>
 </main>
+<nav class="chapter-nudges" id="chapter-nudges" aria-label="整屏翻页" data-copy-aria="deck-nudges" hidden>
+  <a class="chapter-nudge" id="chapter-up" href="#top" aria-label="上一屏" data-copy-aria="deck-prev-screen" hidden>
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  <a class="chapter-nudge" id="chapter-down" href="#workflow" aria-label="下一屏" data-copy-aria="deck-next-screen" hidden>
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+</nav>
 <span class="deck-sr" id="deck-status" role="status"></span>
-<footer><div class="wrap"><span><span data-copy="footer-brand">鼠先知 ShuProphet</span> <span class="footer-label"> <span data-copy="footer-label">/ 项目主页</span></span></span><a href="https://github.com/William-Liwei/shuprophet/issues"><span data-copy="footer-contribute">问题与贡献</span> <svg class="ic" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></div></footer>
+
 </body>
 </html>
