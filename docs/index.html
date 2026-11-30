@@ -11,8 +11,8 @@
   <link rel="icon" type="image/png" href="./shuprophet-logo.png">
   <link rel="stylesheet" href="./shuprophet.css?v=50d79d25">
   <script src="./shuprophet-language.js?v=keynote-4" defer></script><script src="./shuprophet-demo.js?v=50d79d25" defer></script><script src="./shuprophet-alarm.js?v=50d79d25" defer></script><script src="./shuprophet.js?v=50d79d25" defer></script><script src="./shuprophet-csv.js?v=50d79d25" defer></script><script src="./shuprophet-print.js?v=50d79d25" defer></script><script src="./shuprophet-journeys.js?v=50d79d25" defer></script>
-  <link rel="stylesheet" href="./launch.css?v=4">
-  <script src="./launch.js?v=4" defer></script>
+  <link rel="stylesheet" href="./launch.css?v=5">
+  <script src="./launch.js?v=5" defer></script>
 </head>
 <body>
 <a class="skip" href="#main"><span data-copy="skip">跳到主要内容</span></a>
@@ -29,7 +29,7 @@
   </div>
 </header>
 <main id="main" tabindex="-1">
-  <section class="hero launch-hero keynote-hero" id="top" aria-labelledby="hero-title">
+  <section class="hero keynote-hero" id="top" aria-labelledby="hero-title">
     <div class="keynote-art" aria-hidden="true">
       <img id="launch-signal" src="./keynote-field.svg?v=2" width="1440" height="640" fetchpriority="high" alt="">
     </div>
@@ -41,7 +41,7 @@
 
   </section>
 
-  <section class="lab section" data-chapter="workflow" id="workflow" aria-labelledby="lab-title">
+  <section class="lab section" id="workflow" aria-labelledby="lab-title">
     <div class="wrap lab-wrap">
       <div class="lab-intro">
         <p class="eyebrow"><span class="section-index">02</span> <span data-copy="lab-kicker">交互样例</span></p><h2 id="lab-title" tabindex="-1"><span data-copy="lab-first">拿一段信号，</span><br><span data-copy="lab-second">走完一轮。</span></h2>
@@ -172,7 +172,7 @@
     </div>
   </section>
 
-  <section class="wrap section story" data-chapter="product" id="product" aria-labelledby="product-title">
+  <section class="wrap section story" id="product" aria-labelledby="product-title">
     <div class="section-intro">
       <div><p class="eyebrow"><span class="section-index">03</span> <span data-copy="product-kicker">产品工作流</span></p><h2 id="product-title"><span data-copy="product-first">从数据缺口，</span><br><span data-copy="product-second">到一份可复核的实验。</span></h2></div>
       <p><span data-copy="product-description">先找出可能缺失的模式，再决定怎么补。每次发现、生成和评估都保留来源与配置，让团队能在同一套证据上做决定。</span><br><a class="journey-shortcut" href="#journeys" data-copy="journey-shortcut">按任务挑一个起点 ↓</a></p>
@@ -243,7 +243,7 @@
     </section>
   </section>
 
-  <section class="wrap section evidence" data-chapter="evidence" id="evidence" aria-labelledby="research-title">
+  <section class="wrap section evidence" id="evidence" aria-labelledby="research-title">
     <div class="section-intro">
       <div><p class="eyebrow"><span class="section-index">04</span> <span data-copy="research-kicker">科研背景</span></p><h2 id="research-title"><span data-copy="research-first">研究指向的问题，</span><br><span data-copy="research-second">值得亲手验证。</span></h2></div>
       <p><span data-copy="research-description">两项研究分别探索如何辨认时序结构、如何生成时间序列。工作台把这些问题变成可以动手检查的实验。</span></p>
@@ -263,7 +263,7 @@
     <p class="boundary" id="boundary"><strong><span data-copy="deck-engine-name">鼠先知引擎-基础版</span></strong> <span data-copy="deck-engine-note">交互样例由基础版生成；论文与研究代码可在上方单独查阅。</span></p>
   </section>
 
-  <section class="start section" data-chapter="start" id="start" aria-labelledby="start-title">
+  <section class="start section" id="start" aria-labelledby="start-title">
     <div class="wrap start-wrap">
       <div class="start-copy">
         <p class="eyebrow"><span class="section-index">05</span> <span data-copy="start-kicker">本地开始</span></p><h2 id="start-title"><span data-copy="start-first">带一段时序来。</span><br><span data-copy="start-second">带一份证据走。</span></h2>
@@ -331,15 +331,6 @@ python scripts/start_local.py --basic --port 0</pre>
     </footer>
   </section>
 </main>
-<nav class="chapter-nudges" id="chapter-nudges" aria-label="整屏翻页" data-copy-aria="deck-nudges" hidden>
-  <a class="chapter-nudge" id="chapter-up" href="#top" aria-label="上一屏" data-copy-aria="deck-prev-screen" hidden>
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  </a>
-  <a class="chapter-nudge" id="chapter-down" href="#workflow" aria-label="下一屏" data-copy-aria="deck-next-screen" hidden>
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  </a>
-</nav>
-<span class="deck-sr" id="deck-status" role="status"></span>
 
 </body>
 </html>
